@@ -17,4 +17,6 @@ Only the newest release gets fixes.
 - It runs with your normal rights. It never asks to run as administrator.
 - It writes only to the registry of your own account: `Software\Swell` for the volumes it remembers and your choices, and
   one entry in `Run` if it starts with Windows.
+- If you let it install itself, it also writes a copy to `%LOCALAPPDATA%\Programs\Swell`, a line in your Start menu and its entry
+  in "Installed apps". Removing it there deletes all of this, and the volumes it remembers.
 - It loads the libraries of Windows only from the system folder.

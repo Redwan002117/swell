@@ -150,3 +150,19 @@ that does not start is taken back, a changed file and a wrong signature are refu
 **The certificate** "Bohuvuj" (until 2036) is in the certificate store of the owner's Windows account. Without it no copy accepts another
 update, so it needs a backup. To release: raise the version in `Cargo.toml`, run `tools/release.ps1`, and put both files from
 `target/ship` into the release `v<version>`.
+
+## 2026-12-30: Swell 0.2.1, installs itself
+
+**Asked for:** the page said "put it where it can stay", so what about deleting the downloaded file?
+
+**Done:** `src/install.rs`. The first start offers to install: a copy in the user's programs, a Start menu line, an entry in "Installed
+apps". Also from the menu, and `--install`, `--uninstall`, `--uninstall --quiet`. A newer download updates the installed copy, an
+older one only opens it. A manifest gives message boxes the buttons of today.
+
+**Bug found by the tests:** a newer download only opened the installed copy when that was running, because the look for a running one came
+first. The install check is now before it, and asks the running copy to leave.
+
+**Checked:** fmt, clippy, 19 tests, and 14 checks with trial copies and their own folders, from the first question to an uninstall that
+leaves nothing.
+
+**Tray label, same day:** it only said "Microlab: 100%", beside EarTrumpet's "EarTrumpet: 100% - Microlab". Now "Swell: 100% - Microlab".

@@ -358,6 +358,21 @@ fn ended(program: &mut Child, time: Duration) -> Option<bool> {
     }
 }
 
+/// Waits until that program has ended. False if it takes too long.
+pub fn wait_for(pid: u32) -> bool {
+    unsafe {
+        let Ok(program) = OpenProcess(PROCESS_SYNCHRONIZE, false, pid) else { return true };
+        let gone = WaitForSingleObject(program, PATIENCE.as_millis() as u32) == WAIT_OBJECT_0;
+        let _ = CloseHandle(program);
+        gone
+    }
+}
+
+/// The version of another copy of Swell.
+pub fn version_of(exe: &Path) -> Option<Version> {
+    Version::parse(says(exe)?.strip_prefix("Swell ")?)
+}
+
 /// The old program under its new name: waits for the running copy to end and starts the new one.
 /// If that one does not get to its window, the old one takes its place again.
 pub fn take_over(class: PCWSTR, pid: u32, version: u32) {
@@ -365,16 +380,7 @@ pub fn take_over(class: PCWSTR, pid: u32, version: u32) {
     let Some(exe) = me.to_str().and_then(|p| p.strip_suffix(".old.exe")).map(|p| PathBuf::from(format!("{p}.exe"))) else {
         return;
     };
-    let gone = unsafe {
-        match OpenProcess(PROCESS_SYNCHRONIZE, false, pid) {
-            Ok(program) => {
-                let gone = WaitForSingleObject(program, PATIENCE.as_millis() as u32) == WAIT_OBJECT_0;
-                let _ = CloseHandle(program);
-                gone
-            }
-            Err(_) => true,
-        }
-    };
+    let gone = wait_for(pid);
     let well = gone
         && Command::new(&exe).spawn().is_ok_and(|mut program| {
             let since = Instant::now();

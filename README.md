@@ -31,8 +31,11 @@ there: turn one down, mute it, or send it to another output.
 
 ## Get it
 
-[Download `swell.exe`](https://github.com/Redwan002117/swell/releases/latest/download/swell.exe) and start it. There is no installer: put the file where it can stay, because from its first
-start on it also starts with Windows. Right-click its icon in the tray to turn that off.
+[Download `swell.exe`](https://github.com/Redwan002117/swell/releases/latest/download/swell.exe) and start it. It offers to
+install itself: a copy goes to your programs, Swell appears in the Start menu and starts with Windows, and you can delete the
+download. No administrator is needed. Windows removes it again under Settings, Apps, Installed apps.
+
+Prefer a single file? Choose No and keep the file where it is. "Install on this computer" in the menu does the rest later.
 
 The file is signed by Bohuvuj, but with a certificate of our own that Windows does not know, so it may still warn you the
 first time. "More info", then "Run anyway" starts it. Its SHA-256 is in
@@ -48,7 +51,7 @@ the notes of [the release](https://github.com/Redwan002117/swell/releases/latest
 | Middle-click Swell in the tray | Mute everything |
 | Click the output at the top | Switch speakers for all apps |
 | Click the arrow on an app | Send only that app to another output. "Default" follows the rest |
-| Right-click Swell in the tray | Update it, choose whether it starts with Windows, remembers volumes and looks for updates, use the Windows accent colour, or quit |
+| Right-click Swell in the tray | Install or update it, choose whether it starts with Windows, remembers volumes and looks for updates, use the Windows accent colour, or quit |
 
 | Key | What it does |
 | --- | --- |

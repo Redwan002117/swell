@@ -1,6 +1,7 @@
 //! The icon in the tray, its menu, and the few Windows settings Swell reads.
 
 use crate::draw::Gfx;
+use crate::install;
 use crate::update::{self, Version};
 use std::sync::OnceLock;
 use windows::Win32::Foundation::*;
@@ -160,6 +161,7 @@ pub enum Pick {
     Mixer,
     Sound,
     Remember(bool),
+    Install,
     Look,
     Update,
     New(Version),
@@ -193,6 +195,9 @@ pub fn menu(window: HWND) -> Pick {
         }
         let _ = AppendMenuW(menu, MF_STRING | tick(looks), 11, w!("Look for updates by itself"));
         let _ = AppendMenuW(menu, MF_SEPARATOR, 0, None);
+        if !install::installed() {
+            let _ = AppendMenuW(menu, MF_STRING, 12, w!("Install on this computer"));
+        }
         let _ = AppendMenuW(menu, MF_STRING, 6, w!("Quit Swell"));
         let mut at = POINT::default();
         let _ = GetCursorPos(&mut at);
@@ -222,6 +227,7 @@ pub fn menu(window: HWND) -> Pick {
             8 => Pick::Update,
             9 => offer.map_or(Pick::None, Pick::New),
             10 => Pick::Look,
+            12 => Pick::Install,
             11 => {
                 set_number(w!("Updates"), !looks as u32);
                 Pick::None
@@ -285,13 +291,17 @@ fn command() -> String {
     std::env::current_exe().map(|p| format!("\"{}\"", p.display())).unwrap_or_default()
 }
 
+pub fn started_before() -> bool {
+    number(MINE, w!("Started")) == Some(1)
+}
+
 /// True the first time Swell ever runs here. From then on it starts with Windows, until that is turned off.
 pub fn first_start() -> bool {
     // Copies that are being worked on stay out of the way.
     if cfg!(debug_assertions) {
         return false;
     }
-    if number(MINE, w!("Started")) == Some(1) {
+    if started_before() {
         // Swell was moved: the old place is empty, so Windows would start nothing.
         if entry().is_some_and(|e| e != command() && !std::path::Path::new(e.trim_matches('"')).exists()) {
             write_entry();
@@ -336,8 +346,28 @@ fn start_with_windows(on: bool) {
     }
 }
 
+/// If Swell starts with Windows, let it be this copy from now on.
+pub fn start_from(exe: &std::path::Path) {
+    if entry().is_some() {
+        write_entry_of(&format!("\"{}\"", exe.display()));
+    }
+}
+
+/// Everything Swell keeps in the registry.
+pub fn forget_all() {
+    start_with_windows(false);
+    unsafe {
+        let _ = RegDeleteKeyValueW(HKEY_CURRENT_USER, APPROVED, w!("Swell"));
+        let _ = RegDeleteTreeW(HKEY_CURRENT_USER, MINE);
+    }
+}
+
 fn write_entry() {
-    let text = HSTRING::from(command());
+    write_entry_of(&command());
+}
+
+fn write_entry_of(command: &str) {
+    let text = HSTRING::from(command);
     let size = (text.len() as u32 + 1) * 2;
     unsafe {
         let _ = RegSetKeyValueW(HKEY_CURRENT_USER, RUN, w!("Swell"), REG_SZ.0, Some(text.as_ptr() as _), size);

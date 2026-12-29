@@ -135,7 +135,7 @@ impl Settings {
                 Some(2) => Look::Dark,
                 _ => Look::Windows,
             },
-            // Before 0.3.0 there was only the choice between Swell's colour and the one of Windows.
+            // Before 0.2.2 there was only the choice between Swell's colour and the one of Windows.
             accent: accent_from(number(MINE, w!("Accent")).or(number(MINE, w!("WindowsAccent"))).unwrap_or(0)),
             size: match number(MINE, w!("Size")) {
                 Some(1) => Size::Small,

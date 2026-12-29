@@ -1,7 +1,7 @@
 // Makes site/changelog/index.html from CHANGELOG.md.
 //   node tools/changelog.mjs           writes the page
 //   node tools/changelog.mjs --check   fails if the page is not up to date
-//   node tools/changelog.mjs --notes 0.3.0   prints that version, for its release on GitHub
+//   node tools/changelog.mjs --notes 0.2.2   prints that version, for its release on GitHub
 import { readFileSync, writeFileSync } from 'node:fs';
 
 const root = new URL('..', import.meta.url), read = f => readFileSync(new URL(f, root), 'utf8').replace(/\r\n/g, '\n');

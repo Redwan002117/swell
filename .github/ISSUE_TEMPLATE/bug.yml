@@ -13,7 +13,8 @@ body:
     id: version
     attributes:
       label: Version of Swell
-      placeholder: 0.1.0
+      description: From 0.2.2 on it is at the top of the settings. For older ones, run "swell.exe --version".
+      placeholder: 0.2.2
     validations:
       required: true
   - type: dropdown

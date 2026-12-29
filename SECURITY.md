@@ -12,6 +12,7 @@ Only the newest release gets fixes.
 
 - It has no account and no tracking. The only thing it asks the internet for is a newer version of itself: a small file from
   the releases on GitHub, 40 seconds after the start and then every six hours. You can turn that off in the settings.
+  "See what is new" opens the changelog on swell.bohuvuj.com in your browser, only when you click it.
 - It installs an update only after your click, and only if it is signed with our key. The public half is
   `assets/update.key`; the file `swell.update` of each release holds the version, the size, the SHA-256 and the signature.
 - It runs with your normal rights. It never asks to run as administrator.

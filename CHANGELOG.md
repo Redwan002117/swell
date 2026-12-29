@@ -3,11 +3,11 @@
 What is under a version here becomes the text of its release and its part of https://swell.bohuvuj.com/changelog. So it is written
 for those who use Swell: what they will notice, in plain words. After a change run `node tools/changelog.mjs`.
 
-## 0.3.0 - 2026-12-30
+## 0.2.2 - 2026-12-30
 
 Swell has settings of its own. The gear in the mixer opens them.
 
-![The settings of Swell in the light theme](/changelog/0.3.0.png)
+![The settings of Swell in the light theme](/changelog/0.2.2.png)
 
 ### New
 

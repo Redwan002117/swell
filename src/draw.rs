@@ -6,7 +6,7 @@ use crate::ui::{Align, Color, Font, Painter, RADIUS, Rect, Theme};
 use std::collections::HashMap;
 use windows::System::DispatcherQueueController;
 use windows::UI::Composition::Desktop::DesktopWindowTarget;
-use windows::UI::Composition::{Compositor, ContainerVisual, RectangleClip, SpriteVisual};
+use windows::UI::Composition::{CompositionRoundedRectangleGeometry, Compositor, ContainerVisual, SpriteVisual};
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Direct2D::Common::*;
 use windows::Win32::Graphics::Direct2D::*;
@@ -23,10 +23,17 @@ use windows_numerics::{Matrix3x2, Vector2, Vector3};
 /// Room around the flyout for its shadow.
 pub const MARGIN: f32 = 28.;
 
+/// The words, the font, the side they start from, and the size of their place.
+type Text = (String, u8, u8, u32, u32);
+
 pub struct Gfx {
     // Dropped from top to bottom: the queue must outlive the compositor's objects.
     icons: HashMap<String, (usize, ID2D1Bitmap1)>,
     clips: Vec<bool>,
+    /// Text that was drawn before, so it is not measured again 60 times a second.
+    texts: HashMap<Text, (IDWriteTextLayout, u32)>,
+    turn: u32,
+    glass_at: Rect,
     brush: ID2D1SolidColorBrush,
     context: ID2D1DeviceContext,
     factory: ID2D1Factory1,
@@ -35,7 +42,7 @@ pub struct Gfx {
     glyphs: HSTRING,
     swap: IDXGISwapChain1,
     glass: SpriteVisual,
-    shape: RectangleClip,
+    shape: CompositionRoundedRectangleGeometry,
     root: ContainerVisual,
     _content: SpriteVisual,
     _target: DesktopWindowTarget,
@@ -87,9 +94,12 @@ impl Gfx {
             let root = compositor.CreateContainerVisual()?;
             target.SetRoot(&root)?;
             let glass = compositor.CreateSpriteVisual()?;
-            glass.SetBrush(&compositor.CreateHostBackdropBrush()?)?;
-            let shape = compositor.CreateRectangleClip()?;
-            glass.SetClip(&shape)?;
+            // Windows 10 shows nothing behind this window, so the panel itself is solid there (`ui::theme`).
+            if crate::glass() {
+                glass.SetBrush(&compositor.CreateHostBackdropBrush()?)?;
+            }
+            let shape = compositor.CreateRoundedRectangleGeometry()?;
+            glass.SetClip(&compositor.CreateGeometricClipWithGeometry(&shape)?)?;
             let content = compositor.CreateSpriteVisual()?;
             let surface = compositor.cast::<ICompositorInterop>()?.CreateCompositionSurfaceForSwapChain(&swap)?;
             content.SetBrush(&compositor.CreateSurfaceBrushWithSurface(&surface)?)?;
@@ -109,6 +119,9 @@ impl Gfx {
             let mut me = Self {
                 icons: HashMap::new(),
                 clips: vec![],
+                texts: HashMap::new(),
+                turn: 0,
+                glass_at: Rect::default(),
                 brush,
                 context,
                 factory,
@@ -158,6 +171,7 @@ impl Gfx {
             self.context.SetTarget(&bitmap);
             self.context.SetDpi(dpi, dpi);
         }
+        self.glass_at = Rect::default();
         self.root.SetSize(Vector2 { x: size.0 as f32, y: size.1 as f32 })
     }
 
@@ -174,15 +188,14 @@ impl Gfx {
     /// Draws one picture. `panel` is the flyout inside the window.
     pub fn paint(&mut self, panel: Rect, theme: &Theme, content: impl FnOnce(&mut Self)) -> Result<()> {
         let s = self.scale;
-        self.glass.SetOffset(Vector3 { x: panel.x * s, y: panel.y * s, z: 0. })?;
-        self.glass.SetSize(Vector2 { x: panel.w * s, y: panel.h * s })?;
-        let corner = Vector2 { x: RADIUS * s, y: RADIUS * s };
-        self.shape.SetRight(panel.w * s)?;
-        self.shape.SetBottom(panel.h * s)?;
-        self.shape.SetTopLeftRadius(corner)?;
-        self.shape.SetTopRightRadius(corner)?;
-        self.shape.SetBottomLeftRadius(corner)?;
-        self.shape.SetBottomRightRadius(corner)?;
+        if self.glass_at != panel {
+            self.glass.SetOffset(Vector3 { x: panel.x * s, y: panel.y * s, z: 0. })?;
+            self.glass.SetSize(Vector2 { x: panel.w * s, y: panel.h * s })?;
+            let corner = Vector2 { x: RADIUS * s, y: RADIUS * s };
+            self.shape.SetSize(Vector2 { x: panel.w * s, y: panel.h * s })?;
+            self.shape.SetCornerRadius(corner)?;
+            self.glass_at = panel;
+        }
         unsafe {
             self.context.BeginDraw();
             self.context.SetTransform(&Matrix3x2::identity());
@@ -204,6 +217,11 @@ impl Gfx {
             let edge = Rect { x: line / 2., y: line / 2., w: whole.w - line, h: whole.h - line };
             self.stroke(edge, RADIUS - line / 2., line, theme.edge);
             self.context.EndDraw(None, None)?;
+            self.turn = self.turn.wrapping_add(1);
+            if self.texts.len() > 160 {
+                let turn = self.turn;
+                self.texts.retain(|_, (_, used)| turn.wrapping_sub(*used) < 60);
+            }
             self.swap.Present(1, DXGI_PRESENT(0)).ok()
         }
     }
@@ -287,19 +305,18 @@ impl Painter for Gfx {
         if color.3 < 0.01 || r.w <= 0. {
             return;
         }
-        self.ink(color);
-        let text: Vec<u16> = text.encode_utf16().collect();
-        let format = &self.fonts[&(font as u8, align as u8)];
-        unsafe {
-            self.context.DrawText(
-                &text,
-                format,
-                &sides(r),
-                &self.brush,
-                D2D1_DRAW_TEXT_OPTIONS_CLIP | D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT,
-                DWRITE_MEASURING_MODE_NATURAL,
-            );
+        let key = (text.to_string(), font as u8, align as u8, r.w.to_bits(), r.h.to_bits());
+        if !self.texts.contains_key(&key) {
+            let letters: Vec<u16> = text.encode_utf16().collect();
+            let format = &self.fonts[&(key.1, key.2)];
+            let Ok(made) = (unsafe { self.write.CreateTextLayout(&letters, format, r.w, r.h) }) else { return };
+            self.texts.insert(key.clone(), (made, 0));
         }
+        self.ink(color);
+        let turn = self.turn;
+        let Some((layout, used)) = self.texts.get_mut(&key) else { return };
+        *used = turn;
+        unsafe { self.context.DrawTextLayout(Vector2 { x: r.x, y: r.y }, &*layout, &self.brush, D2D1_DRAW_TEXT_OPTIONS_CLIP) }
     }
 
     fn icon(&mut self, app: &App, r: Rect, alpha: f32) {
@@ -432,7 +449,8 @@ fn format(write: &IDWriteFactory, font: Font, align: Align, words: &HSTRING, gly
         format.SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER)?;
         format.SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP)?;
         let dots = write.CreateEllipsisTrimmingSign(&format)?;
-        format.SetTrimming(&DWRITE_TRIMMING { granularity: DWRITE_TRIMMING_GRANULARITY_CHARACTER, ..Default::default() }, &dots)?;
+        format
+            .SetTrimming(&DWRITE_TRIMMING { granularity: DWRITE_TRIMMING_GRANULARITY_CHARACTER, ..Default::default() }, &dots)?;
         Ok(format)
     }
 }

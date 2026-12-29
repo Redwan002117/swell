@@ -14,6 +14,8 @@ pub const NIN_SELECT: u32 = WM_USER;
 pub const NIN_KEYSELECT: u32 = WM_USER + 1;
 const THEME: PCWSTR = w!(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
 const RUN: PCWSTR = w!(r"Software\Microsoft\Windows\CurrentVersion\Run");
+/// Where Windows keeps which of them were turned off.
+const APPROVED: PCWSTR = w!(r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run");
 const MINE: PCWSTR = w!(r"Software\Swell");
 
 /// Windows sends this when the taskbar starts again, and then every icon must be added again.
@@ -64,6 +66,22 @@ impl Tray {
         }
         if self.added {
             self.shown = (glyph.into(), text.into());
+        }
+    }
+
+    /// A short message next to the speaker.
+    pub fn say(&self, title: &str, text: &str) {
+        let mut data = self.about();
+        data.uFlags = NIF_INFO;
+        data.dwInfoFlags = NIIF_NONE | NIIF_NOSOUND | NIIF_RESPECT_QUIET_TIME;
+        for (to, from) in data.szInfoTitle.iter_mut().take(63).zip(title.encode_utf16()) {
+            *to = from;
+        }
+        for (to, from) in data.szInfo.iter_mut().take(255).zip(text.encode_utf16()) {
+            *to = from;
+        }
+        unsafe {
+            let _ = Shell_NotifyIconW(NIM_MODIFY, &data);
         }
     }
 
@@ -134,6 +152,7 @@ pub enum Pick {
     Open,
     Mixer,
     Sound,
+    Remember(bool),
     Quit,
 }
 
@@ -149,6 +168,7 @@ pub fn menu(window: HWND) -> Pick {
         let _ = AppendMenuW(menu, MF_SEPARATOR, 0, None);
         let _ = AppendMenuW(menu, MF_STRING | tick(own), 4, w!("Use the Windows accent colour"));
         let _ = AppendMenuW(menu, MF_STRING | tick(starts), 5, w!("Start with Windows"));
+        let _ = AppendMenuW(menu, MF_STRING | tick(remembers()), 7, w!("Remember the volume of each app"));
         let _ = AppendMenuW(menu, MF_SEPARATOR, 0, None);
         let _ = AppendMenuW(menu, MF_STRING, 6, w!("Quit Swell"));
         let mut at = POINT::default();
@@ -163,8 +183,7 @@ pub fn menu(window: HWND) -> Pick {
             2 => Pick::Mixer,
             3 => Pick::Sound,
             4 => {
-                let to = (!own) as u32;
-                let _ = RegSetKeyValueW(HKEY_CURRENT_USER, MINE, w!("WindowsAccent"), REG_DWORD.0, Some(&to as *const _ as _), 4);
+                set_number(w!("WindowsAccent"), !own as u32);
                 Pick::None
             }
             5 => {
@@ -172,6 +191,11 @@ pub fn menu(window: HWND) -> Pick {
                 Pick::None
             }
             6 => Pick::Quit,
+            7 => {
+                let on = !remembers();
+                set_number(w!("Remember"), on as u32);
+                Pick::Remember(on)
+            }
             _ => Pick::None,
         }
     }
@@ -183,6 +207,17 @@ fn number(key: PCWSTR, name: PCWSTR) -> Option<u32> {
         RegGetValueW(HKEY_CURRENT_USER, key, name, RRF_RT_REG_DWORD, None, Some(&mut value as *mut _ as _), Some(&mut size))
     };
     (read == ERROR_SUCCESS).then_some(value)
+}
+
+fn set_number(name: PCWSTR, to: u32) {
+    unsafe {
+        let _ = RegSetKeyValueW(HKEY_CURRENT_USER, MINE, name, REG_DWORD.0, Some(&to as *const _ as _), 4);
+    }
+}
+
+/// On unless it was turned off in the menu.
+pub fn remembers() -> bool {
+    number(MINE, w!("Remember")) != Some(0)
 }
 
 pub fn light_apps() -> bool {
@@ -210,25 +245,79 @@ fn command() -> String {
     std::env::current_exe().map(|p| format!("\"{}\"", p.display())).unwrap_or_default()
 }
 
+/// True the first time Swell ever runs here. From then on it starts with Windows, until that is turned off.
+pub fn first_start() -> bool {
+    // Copies that are being worked on stay out of the way.
+    if cfg!(debug_assertions) {
+        return false;
+    }
+    if number(MINE, w!("Started")) == Some(1) {
+        // Swell was moved: the old place is empty, so Windows would start nothing.
+        if entry().is_some_and(|e| e != command() && !std::path::Path::new(e.trim_matches('"')).exists()) {
+            write_entry();
+        }
+        return false;
+    }
+    set_number(w!("Started"), 1);
+    start_with_windows(true);
+    true
+}
+
 fn starts_with_windows() -> bool {
+    entry().is_some_and(|e| e == command()) && !turned_off()
+}
+
+/// Whether it was turned off in Task Manager or in the settings of Windows. An odd first byte says so.
+fn turned_off() -> bool {
+    let (mut bytes, mut size) = ([0u8; 12], 12u32);
+    let to = Some(bytes.as_mut_ptr() as _);
+    let read = unsafe { RegGetValueW(HKEY_CURRENT_USER, APPROVED, w!("Swell"), RRF_RT_REG_BINARY, None, to, Some(&mut size)) };
+    read == ERROR_SUCCESS && bytes[0] & 1 == 1
+}
+
+/// What Windows starts for Swell when you sign in.
+fn entry() -> Option<String> {
     let mut text = [0u16; 1024];
     let mut size = size_of_val(&text) as u32;
     let read = unsafe {
         RegGetValueW(HKEY_CURRENT_USER, RUN, w!("Swell"), RRF_RT_REG_SZ, None, Some(text.as_mut_ptr() as _), Some(&mut size))
     };
-    read == ERROR_SUCCESS && String::from_utf16_lossy(&text).trim_end_matches('\0') == command()
+    (read == ERROR_SUCCESS).then(|| String::from_utf16_lossy(&text[..size as usize / 2]).trim_end_matches('\0').to_string())
 }
 
 fn start_with_windows(on: bool) {
     unsafe {
         if on {
-            let text = HSTRING::from(command());
-            let size = (text.len() as u32 + 1) * 2;
-            let _ = RegSetKeyValueW(HKEY_CURRENT_USER, RUN, w!("Swell"), REG_SZ.0, Some(text.as_ptr() as _), size);
+            write_entry();
+            let _ = RegDeleteKeyValueW(HKEY_CURRENT_USER, APPROVED, w!("Swell"));
         } else {
             let _ = RegDeleteKeyValueW(HKEY_CURRENT_USER, RUN, w!("Swell"));
         }
     }
+}
+
+fn write_entry() {
+    let text = HSTRING::from(command());
+    let size = (text.len() as u32 + 1) * 2;
+    unsafe {
+        let _ = RegSetKeyValueW(HKEY_CURRENT_USER, RUN, w!("Swell"), REG_SZ.0, Some(text.as_ptr() as _), size);
+    }
+}
+
+pub fn windows_11() -> bool {
+    let mut text = [0u16; 16];
+    let mut size = size_of_val(&text) as u32;
+    let key = w!("SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion");
+    let read = unsafe {
+        let to = Some(text.as_mut_ptr() as _);
+        RegGetValueW(HKEY_LOCAL_MACHINE, key, w!("CurrentBuildNumber"), RRF_RT_REG_SZ, None, to, Some(&mut size))
+    };
+    read == ERROR_SUCCESS && is_11(&String::from_utf16_lossy(&text))
+}
+
+/// Windows 11 began with build 22000.
+fn is_11(build: &str) -> bool {
+    build.trim_end_matches('\0').parse().is_ok_and(|b: u32| b >= 22000)
 }
 
 /// Lets the menu follow the dark theme. Windows has this only by number.
@@ -240,5 +329,17 @@ fn dark_menus() {
             let set: extern "system" fn(i32) -> i32 = std::mem::transmute(set);
             set(1);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_build_tells_windows_10_from_11() {
+        assert!(!is_11("19045\0\0"));
+        assert!(is_11("22000\0"));
+        assert!(!is_11(""));
     }
 }

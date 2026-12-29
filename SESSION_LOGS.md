@@ -1,0 +1,83 @@
+# Session log
+
+## 2026-12-30 00:40: first version
+
+**Asked for:** the EarTrumpet tray redesigned with the look of Smooth/Argus, as our own version.
+
+**Made:** a Rust program that opens a volume flyout from the tray: main volume, microphone mute, output list, one row
+per app with its level inside, sending an app to another output, mouse wheel, keyboard, light and dark, any screen.
+
+**Problems found and fixed**
+- An app with several streams showed the output of an old, silent stream. Now the playing one counts, or else the one
+  the app will use next.
+- Open, it used 31% of one core. Cause: every app was asked for its level 90 times a second, each row used two
+  rounded masks, and all text was laid out again for every picture. Now 19.5% and 27% in two runs, and 0% while hidden.
+- The light theme looked murky over dark pictures: the glass is now more solid.
+
+**Checked on this computer** (Windows 11, 1920x1080 at 60 Hz, built-in Radeon, processor about 60% busy with other work)
+- 61 pictures a second, usually at most 18 ms apart (up to 26 ms in later runs).
+- With a quiet test tone: dragging, wheel, mute, moving to another output and back while it plays, Esc, clicking outside,
+  second screen, tray click and menu through Smooth.
+- Tests in `src/ui.rs`, `src/audio.rs` and `src/apps.rs`.
+
+**Not checked:** switching the default output for real, "Start with Windows", screens with another scale,
+the normal Windows taskbar, a graphics driver restart, unplugging a device while the flyout is open.
+
+**Files:** all new.
+
+## 2026-12-30: open source
+
+**Asked for:** make Swell open source on its own.
+
+**Done:** MIT licence, licence and repository in `Cargo.toml`, a line in the README, repository set to public. Before that, all
+files and the whole history were searched for keys, passwords and addresses of the home network: none found.
+
+**Files:** `LICENSE`, `Cargo.toml`, `README.md`, `SESSION_LOGS.md`.
+
+## 2026-12-30: Windows 10, website, README
+
+**Asked for:** a professional README and landing page in Swell's own glossy aurora look, with contributors and Bohuvuj
+credited; Windows 10 support.
+
+**Windows 10, problems found and fixed**
+- Choosing an output for one app failed there: Windows 10 has the same functions under another id. `router()` now asks for both.
+- There is no blurred glass behind this kind of window, so the panel is solid (`ui::theme`, `tray::windows_11`).
+- With transparency effects turned off, on any Windows, the panel was 97% solid and the wallpaper showed through. Now 100%.
+- The rounded glass used a part of Windows 11. It now uses one that Windows 10 has as well.
+- The program needed Microsoft's C++ runtime, which a fresh Windows lacks. It is now inside the file (`.cargo/config.toml`), so
+  the file grew from 454 to 555 KB.
+- `--list` said "default" when Windows could not be asked. Now it says why.
+
+**Checked:** 13 tests on Windows 11 and on a Windows 10 laptop (build 19045), one of them moves a program to an output and back.
+On that laptop the mixer was opened and looked at, in the light theme. On Windows 11 the glass was looked at again.
+The page: 1320 px and 375 px wide, no sideways scrolling.
+
+**Not checked:** clicks and dragging by hand on Windows 10, its own taskbar, the dark theme there.
+
+**Files:** `src/audio.rs`, `src/draw.rs`, `src/main.rs`, `src/tray.rs`, `src/ui.rs`, `.cargo/config.toml`, `site/`, `README.md`,
+`SESSION_LOGS.md`.
+
+## 2026-12-30: Start with Windows, remembered volumes, GitHub Pages, security
+
+**Asked for:** start with Windows, handling of device modes, remembering the last state; the page on GitHub Pages; rules,
+protections and a wiki.
+
+**Done**
+- `src/memory.rs`: one registry value per app. An app that starts gets its volume back once per new sound stream, on any output.
+  Windows itself remembers the output of an app and the volume of an output, so Swell does not.
+- The first start turns on Start with Windows and says so. If the program was moved, the entry is repaired. Someone who turned it
+  off in Task Manager is left alone.
+- Bluetooth outputs for calls are marked "for calls". Outputs with the same name also show the device they belong to.
+- After signing in, Swell waits up to a minute for the sound of Windows instead of giving up.
+- The page loads nothing from other sites: own fonts, pictures, style and script files, with a content security policy.
+  `.github/workflows/pages.yml` publishes `site/` after a release, with the least rights and actions pinned by commit.
+- Libraries load only from the system folder (`.cargo/config.toml`), `SECURITY.md`, Dependabot, secret scanning, private reports,
+  rules for `main`, `preview` and version tags, and a wiki with five pages.
+- The Vercel project from the day before is deleted. By mistake its first upload was public for about two minutes.
+
+**Fixed:** pressing `M` on the page muted a row but did not tell screen readers.
+
+**Checked:** 15 tests, clippy, formatting. In the built program with the mixer closed: a test tone came up at its remembered 40%,
+and stayed at 40% on both outputs. 16 ms of processor time in 8 seconds while closed. The page at 1280 and 375 px, no errors.
+
+**Not checked:** a real Bluetooth headset, a real sign-in to Windows, and the new parts on Windows 10.

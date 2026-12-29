@@ -601,13 +601,15 @@ fn listen(tx: Sender<Cmd>) -> Sender<()> {
             let _ = (|| -> Result<()> {
                 let enumerator: IMMDeviceEnumerator = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)?;
                 let all = enumerator.EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE)?;
-                for i in 0..all.GetCount()? {
+                // An output that refuses, or is just being unplugged, must not keep us from the others.
+                let hear = |i| -> Result<IAudioSessionManager2> {
                     let manager: IAudioSessionManager2 = activate(&all.Item(i)?)?;
                     manager.RegisterSessionNotification(&told)?;
                     // Windows begins to tell only after it was asked for the list.
                     manager.GetSessionEnumerator()?.GetCount()?;
-                    managers.push(manager);
-                }
+                    Ok(manager)
+                };
+                managers.extend((0..all.GetCount()?).filter_map(|i| hear(i).ok()));
                 Ok(())
             })();
             // Something may have begun in between.

@@ -1,7 +1,7 @@
-<p align="center"><a href="https://redwan002117.github.io/swell/"><img src="site/og.png" width="100%" alt="Swell: every app at the volume you want"></a></p>
+<p align="center"><a href="https://swell-mixer.vercel.app/"><img src="site/og.png" width="100%" alt="Swell: every app at the volume you want"></a></p>
 
 <p align="center">
-  <a href="https://redwan002117.github.io/swell/"><b>Website</b></a> &nbsp;&nbsp;
+  <a href="https://swell-mixer.vercel.app/"><b>Website</b></a> &nbsp;&nbsp;
   <a href="#build-it"><b>Build it</b></a> &nbsp;&nbsp;
   <a href="https://github.com/Redwan002117/swell/issues"><b>Report a problem</b></a> &nbsp;&nbsp;
   <a href="LICENSE"><b>MIT licence</b></a>

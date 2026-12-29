@@ -81,3 +81,25 @@ protections and a wiki.
 and stayed at 40% on both outputs. 16 ms of processor time in 8 seconds while closed. The page at 1280 and 375 px, no errors.
 
 **Not checked:** a real Bluetooth headset, a real sign-in to Windows, and the new parts on Windows 10.
+
+## 2026-12-30: Release 0.1.0
+
+**Done:** release merged into `main`, `preview` brought level with it.
+
+**Open:** the website is not live. GitHub did not start the job "Website": "your account is locked due to a billing issue". Nothing
+is wrong in the workflow as far as can be seen, but it has not run yet. Once the lock is gone: run "Website" again on `main`.
+
+## 2026-12-30: Website on Vercel instead of GitHub Pages
+
+**Asked for:** change back to Vercel, because GitHub locked the account over a billing issue and did not start the Pages job.
+
+**Done:** Vercel project `swell-mixer` (team bohuvujsoft-projects), live at https://swell-mixer.vercel.app/. `site/vercel.json` sends
+the content security policy and the other security headers. The Pages workflow and the Pages setting are gone. Links changed in
+README, page and wiki.
+
+**To publish again:** copy `site/` to an empty folder, `vercel link --project swell-mixer`, then `vercel deploy --prod`. It is not
+connected to the repository, so a merge publishes nothing.
+
+**Checked live:** all files answer, headers are there, nothing from other sites, no console errors.
+
+**Files:** `site/vercel.json`, `site/index.html`, `README.md`, `.github/workflows/pages.yml` (removed), `SESSION_LOGS.md`.

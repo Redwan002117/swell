@@ -11,7 +11,7 @@ per app with its level inside, sending an app to another output, mouse wheel, ke
 - An app with several streams showed the output of an old, silent stream. Now the playing one counts, or else the one
   the app will use next.
 - Open, it used 31% of one core. Cause: every app was asked for its level 90 times a second, each row used two
-  rounded masks, and all text was laid out again for every picture. Now about 16 to 20%, and 0% while hidden.
+  rounded masks, and all text was laid out again for every picture. Now 19.5% and 27% in two runs, and 0% while hidden.
 - The light theme looked murky over dark pictures: the glass is now more solid.
 
 **Checked on this computer** (Windows 11, 1920x1080 at 60 Hz, built-in Radeon, processor about 60% busy with other work)

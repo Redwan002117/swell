@@ -1,2 +1,4 @@
 # The formatter wants these line endings on every computer.
 *.rs text eol=lf
+*.update text eol=lf
+*.key binary

@@ -131,3 +131,22 @@ newest version, shown under the first buttons, also at zero. New section "Take p
 `.github/ISSUE_TEMPLATE/` and work once they are on `main`; until then GitHub opens an empty report.
 
 **Links, same day:** links to other sites open in a new tab; the download, email and jumps in the page do not.
+
+## 2026-12-30: Swell 0.2.0, signed, with updates in the background
+
+**Asked for:** sign the app, updates the way Smooth does them, Swell's own icon with the volume in the tray, the window above
+everything else, templates for bugs, features and other issues.
+
+**Causes found:** the icon was the same white speaker that EarTrumpet has. The window went behind Smooth, which covers the whole
+screen with a window that is also always on top.
+
+**Done:** `src/update.rs` looks for `swell.update` on GitHub, says so once, and installs after a click. The old program watches the
+new one and takes its place again if that does not start. `tools/release.ps1` builds, signs and writes `swell.update`. The tray icon
+is Swell's logo with bars that follow the volume. While open, the window looks five times a second whether something covers it.
+
+**Checked:** fmt, clippy without warnings, 19 tests. With trial copies and a local server: 0.2.0 to 0.2.1 (back after 0.5 s), a version
+that does not start is taken back, a changed file and a wrong signature are refused, the window comes back above another one.
+
+**The certificate** "Bohuvuj" (until 2036) is in the certificate store of the owner's Windows account. Without it no copy accepts another
+update, so it needs a backup. To release: raise the version in `Cargo.toml`, run `tools/release.ps1`, and put both files from
+`target/ship` into the release `v<version>`.

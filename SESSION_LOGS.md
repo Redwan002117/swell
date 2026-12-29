@@ -125,3 +125,7 @@ badges for version and downloads. Checked with a made-up count of 1,234 and live
 full; short headphone buttons on one line; even gaps; a few sentences corrected; a real footer with links, contact and a note about
 Microsoft. The failed GitHub Pages deployment, its environment and its run were deleted at the owner's request. Checked in full at
 1280 and 500 pixels, all footer links answer.
+
+**Numbers and taking part, same day:** `/api/downloads` became `/api/numbers` (`site/api/numbers.mjs`) with downloads, stars and the
+newest version, shown under the first buttons, also at zero. New section "Take part": star, bug report, idea. The two forms are in
+`.github/ISSUE_TEMPLATE/` and work once they are on `main`; until then GitHub opens an empty report.

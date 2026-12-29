@@ -203,3 +203,7 @@ opens this page.
 **Smaller steps, same day:** the owner asked not to jump versions too fast but to go point by point. The unreleased 0.3.0 became
 0.2.2. README, SECURITY.md, the bug form, the pull request form and the changelog follow; the wiki pages for 0.2.2 wait in the branch
 `next` of the wiki and go live with the release.
+
+**Released 0.2.2 (2026-12-30):** pull request 24 merged into `main`, release v0.2.2 with `swell.exe` (839,400 bytes, SHA-256
+7ba687aa…) and `swell.update`, website and wiki live. Checked from outside: both files are the signed ones, the pages match the
+repository, the page counts version 0.2.2.

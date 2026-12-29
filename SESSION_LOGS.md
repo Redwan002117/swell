@@ -24,3 +24,12 @@ per app with its level inside, sending an app to another output, mouse wheel, ke
 the normal Windows taskbar, a graphics driver restart, unplugging a device while the flyout is open.
 
 **Files:** all new.
+
+## 2026-12-30: open source
+
+**Asked for:** make Swell open source on its own.
+
+**Done:** MIT licence, licence and repository in `Cargo.toml`, a line in the README, repository set to public. Before that, all
+files and the whole history were searched for keys, passwords and addresses of the home network: none found.
+
+**Files:** `LICENSE`, `Cargo.toml`, `README.md`, `SESSION_LOGS.md`.

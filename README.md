@@ -50,3 +50,7 @@ Switching the default output and moving one app use two parts of Windows that Mi
 A Windows update could break those two; the rest does not depend on them.
 
 Not there yet: screen reader support, shortcuts that work everywhere, recording apps, more than one microphone.
+
+## Licence
+
+[MIT](LICENSE). Swell is its own program and is not connected to EarTrumpet or Smooth.

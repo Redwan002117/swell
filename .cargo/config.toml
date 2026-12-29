@@ -1,0 +1,7 @@
+[target.x86_64-pc-windows-msvc]
+rustflags = [
+  # One file that needs nothing else installed.
+  "-Ctarget-feature=+crt-static",
+  # Libraries come only from the system folder, never from the folder Swell was downloaded to.
+  "-Clink-arg=/DEPENDENTLOADFLAG:0x800",
+]

@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Swell: a volume mixer for the Windows tray</title>
+<meta name="description" content="Set the volume of every app, see which one is making the noise and send it to another output. Free, open source, one 614 KB file.">
+<meta name="theme-color" content="#eaf1ff">
+<link rel="icon" href="icon.png" type="image/png">
+<link rel="canonical" href="https://redwan002117.github.io/swell/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Swell: a volume mixer for the Windows tray">
+<meta property="og:description" content="Set the volume of every app, see which one is making the noise and send it to another output.">
+<meta property="og:url" content="https://redwan002117.github.io/swell/">
+<meta property="og:image" content="https://redwan002117.github.io/swell/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="fonts/bricolage-grotesque.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/figtree.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<canvas id="sky" width="192" height="120" aria-hidden="true"></canvas>
+
+<header class="wrap"><nav class="gloss" aria-label="Main">
+  <a class="name" href="#top"><img src="icon.png" alt="" width="28" height="28">Swell</a>
+  <a class="link" href="#does">What it does</a>
+  <a class="link" href="#get">Get it</a>
+  <a class="link" href="#people">People</a>
+  <a class="btn main" href="https://github.com/Redwan002117/swell">GitHub</a>
+</nav></header>
+
+<main id="main">
+<div class="wrap hero" id="top">
+  <div>
+    <h1>Every app at the volume you want</h1>
+    <p class="lead">Swell is a volume mixer for the tray of Windows 10 and 11. Turn one app down, see which one is making the noise, and send your music to the speakers while the call stays in your headphones.</p>
+    <div class="acts">
+      <a class="btn main" href="#get">Get Swell</a>
+      <a class="btn plain gloss" href="https://github.com/Redwan002117/swell">Read the code</a>
+    </div>
+    <small class="free">Free and open source under the MIT licence.</small>
+  </div>
+  <div>
+    <div class="fly gloss" role="group" aria-label="A copy of the mixer to try">
+      <div class="top">
+        <div class="tile"><span class="disc"><svg class="i" viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="3"/><circle cx="12" cy="14.5" r="3"/><path d="M12 7h.01"/></svg></span><div class="words"><b>Speakers</b><span>Output</span></div></div>
+        <div class="tile"><span class="disc"><svg class="i" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></span><div class="words"><b>Desk mic</b><span>Mic is on</span></div></div>
+      </div>
+      <div id="rows"></div>
+    </div>
+    <p class="cap">Try it: drag a row and watch the sky. This copy makes no sound.</p>
+  </div>
+</div>
+
+<section id="does"><div class="wrap">
+  <div class="head"><h2>One click on the speaker, and the whole mix is there</h2><p>It opens over the tray on the screen you are using, and closes when you click anywhere else.</p></div>
+  <div class="grid">
+    <div class="card gloss a"><h3>Send one app somewhere else</h3><p>Each app can have an output of its own. Next time it starts there, at the volume you gave it.</p>
+      <svg class="demo" viewBox="0 0 560 190" role="img" aria-label="Music, Call and Game, each with a line to the speakers or the headphones">
+        <g id="ways"></g>
+        <g><rect x="2" y="8" width="130" height="44" rx="16" fill="#8fb1fb"/><text x="67" y="35" text-anchor="middle">Music</text><rect x="2" y="73" width="130" height="44" rx="16" fill="#8fe3d2"/><text x="67" y="100" text-anchor="middle">Call</text><rect x="2" y="138" width="130" height="44" rx="16" fill="#c7b3fc"/><text x="67" y="165" text-anchor="middle">Game</text></g>
+        <g><rect x="418" y="30" width="140" height="52" rx="18" fill="#fff" stroke="#c9d6f2"/><text x="488" y="61" text-anchor="middle">Speakers</text><rect x="418" y="108" width="140" height="52" rx="18" fill="#fff" stroke="#c9d6f2"/><text x="488" y="139" text-anchor="middle">Headphones</text></g>
+      </svg>
+      <div class="pick" id="pick" role="group" aria-label="Play in the headphones"></div>
+    </div>
+    <div class="card gloss b"><h3>See who is loud</h3><p>The lighter part inside a row is the sound that app makes right now. The tab that starts talking gives itself away. Click its icon, and only that app is mute.</p>
+      <svg class="demo" viewBox="0 0 400 176" id="loud" role="img" aria-label="Three rows, one of them much louder than the others"></svg></div>
+    <div class="card gloss d"><h3>Or leave the mouse alone</h3>
+      <dl class="keys">
+        <div><dt><kbd>Tab</kbd> <kbd>Up</kbd> <kbd>Down</kbd></dt><dd>Move between the parts</dd></div>
+        <div><dt><kbd>Left</kbd> <kbd>Right</kbd></dt><dd>Change the volume by 2%</dd></div>
+        <div><dt><kbd>M</kbd></dt><dd>Mute the chosen app</dd></div>
+        <div><dt><kbd>O</kbd></dt><dd>Show its outputs</dd></div>
+        <div><dt><kbd>Esc</kbd></dt><dd>Close</dd></div>
+      </dl></div>
+  </div>
+</div></section>
+
+<section><div class="wrap">
+  <div class="head"><h2>Small, and quiet when you don’t need it</h2><p>Written in Rust and drawn by Windows itself. There is no browser inside and nothing to install.</p></div>
+  <dl class="nums">
+    <div class="card gloss"><dt>The whole program, one file</dt><dd>614 KB</dd></div>
+    <div class="card gloss"><dt>Processor use while it is closed</dt><dd>0%</dd></div>
+    <div class="card gloss"><dt>Accounts, ads and trackers</dt><dd>None</dd></div>
+  </dl>
+  <p class="thanks">While the mixer is open it draws 60 pictures a second. On our test computer, with built-in graphics, that took 20 to 27% of one processor core.</p>
+</div></section>
+
+<section id="get"><div class="wrap">
+  <div class="head"><h2>Get Swell</h2><p>Swell is new. For now you build it yourself, which takes <a href="https://rustup.rs">Rust</a> and three lines.</p></div>
+  <div class="two">
+    <div class="card gloss"><h3>Build it</h3><pre id="code">git clone https://github.com/Redwan002117/swell
+cd swell
+cargo build --release</pre><button class="copy" id="copy">Copy the lines</button><p>Then start <code>target\release\swell.exe</code>. From then on it starts with Windows. Right-click its speaker in the tray to change that.</p></div>
+    <div class="card gloss"><h3>Good to know</h3><ul>
+      <li>It runs on Windows 10 and 11. The blurred glass is only in Windows 11; on Windows 10 the panel is solid.</li>
+      <li>Choosing outputs uses two parts of Windows that Microsoft has not documented. An update of Windows could break those two. The volumes don’t depend on them.</li>
+      <li>Some older players change their output only after a restart.</li>
+      <li>Not there yet: screen reader support, shortcuts that work everywhere, recording apps, and more than one microphone.</li>
+    </ul></div>
+  </div>
+</div></section>
+
+<section id="people"><div class="wrap">
+  <div class="head"><h2>Who makes it</h2><p>Swell is open to everyone. Found a problem or have an idea? <a href="https://github.com/Redwan002117/swell/issues">Open an issue</a> or send a pull request.</p></div>
+  <div class="people">
+    <a class="who gloss" href="https://github.com/Redwan002117"><img src="people/redwan.jpg" alt="" width="68" height="68" loading="lazy"><div><h3>Redwan Rashid Rico</h3><p>Creator and maintainer<br><u>@Redwan002117</u></p></div></a>
+    <a class="who gloss" href="https://github.com/Bohuvuj"><img src="people/bohuvuj.png" alt="" width="68" height="68" loading="lazy"><div><h3>Bohuvuj</h3><p>The digital product studio behind it<br><u>@Bohuvuj</u></p></div></a>
+  </div>
+  <p class="thanks">Written with the help of <a href="https://claude.com/claude-code">Claude Code</a>. The idea of a mixer in the tray comes from <a href="https://github.com/File-New-Project/EarTrumpet">EarTrumpet</a>, the calm floating look from <a href="https://github.com/fursonek/smooth">Smooth</a>. Swell shares no code with them and is not connected to either.</p>
+</div></section>
+</main>
+
+<footer class="wrap"><p>Swell, by <a href="https://bohuvuj.com/">Bohuvuj</a></p><a href="https://github.com/Redwan002117/swell">GitHub</a><a href="https://github.com/Redwan002117/swell/blob/main/LICENSE">MIT licence</a></footer>
+
+<script src="site.js"></script>
+</body>
+</html>

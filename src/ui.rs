@@ -90,7 +90,8 @@ pub struct Theme {
     ink: Color,
 }
 
-pub fn theme(light: bool, accent: Option<u32>) -> Theme {
+/// `glass`: Windows shows what is behind the panel, blurred. Without it the panel is solid.
+pub fn theme(light: bool, accent: Option<u32>, glass: bool) -> Theme {
     let accent_of = |usual: u32| Color::hex(accent.unwrap_or(usual), 1.);
     let mut t = if light {
         Theme {
@@ -115,6 +116,9 @@ pub fn theme(light: bool, accent: Option<u32>) -> Theme {
             ink: Color::hex(0x0B1220, 1.),
         }
     };
+    if !glass {
+        t.glass.3 = 1.;
+    }
     let bright = 0.299 * t.accent.0 + 0.587 * t.accent.1 + 0.114 * t.accent.2;
     if bright < 0.45 {
         t.ink = Color::hex(0xFFFFFF, 1.);
@@ -897,6 +901,7 @@ fn device_glyph(kind: Kind) -> &'static str {
         Kind::Speakers => "\u{E7F5}",
         Kind::Headphones => "\u{E7F6}",
         Kind::Screen => "\u{E7F4}",
+        Kind::Calls => "\u{E95B}",
     }
 }
 
@@ -940,7 +945,7 @@ mod tests {
 
     fn view(apps: Vec<App>) -> View {
         let device = |id: &str| Device { id: id.into(), name: id.into(), kind: Kind::Speakers };
-        let mut v = View::new(theme(false, None));
+        let mut v = View::new(theme(false, None, true));
         v.open(Snap {
             outputs: vec![device("a"), device("b")],
             output: Some(device("a")),
@@ -1045,5 +1050,13 @@ mod tests {
         assert_eq!(place(960, (400, 500), screen, screen, 1.).1, 516);
         let left = [-1920, 0, 0, 1080];
         assert_eq!(place(-1900, (400, 500), left, left, 1.).0, -1908);
+    }
+
+    #[test]
+    fn without_glass_nothing_shines_through() {
+        for light in [false, true] {
+            assert!(theme(light, None, true).glass.3 < 1.);
+            assert_eq!(theme(light, None, false).glass.3, 1.);
+        }
     }
 }

@@ -93,3 +93,12 @@ names.forEach((n, i) => {
   b.onclick = () => { to[i] ^= 1; draw() }; draw();
 });
 document.getElementById('copy').onclick = async e => { const b = e.currentTarget; try { await navigator.clipboard.writeText(document.getElementById('code').textContent); b.textContent = 'Copied' } catch { b.textContent = 'Select the lines and press Ctrl+C' } setTimeout(() => b.textContent = 'Copy the lines', 2000) };
+
+/* How often it was downloaded. Without an answer nothing is shown. */
+fetch('api/downloads').then(answer => answer.ok ? answer.json() : {}).then(({ downloads }) => {
+  if (!downloads) return;
+  for (const el of document.querySelectorAll('.count')) {
+    el.textContent = `Downloaded ${downloads.toLocaleString('en')} ${downloads === 1 ? 'time' : 'times'}.`;
+    el.hidden = false;
+  }
+}).catch(() => {});

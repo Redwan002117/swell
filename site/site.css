@@ -106,6 +106,23 @@ footer { padding: 40px 0 32px }
 .foot .end { grid-column: 1 / -1; max-width: none; border-top: 1px solid var(--line); padding-top: 20px; font-size: .9375rem }
 @media (hover:hover) and (pointer:fine) { .btn:hover { transform: translateY(-1px) } .who:hover { transform: translateY(-3px) } nav a.link:hover { background: rgba(255,255,255,.7) } .facts a:hover { background: #fff } .foot nav a:hover { color: var(--ink); text-decoration: underline } .outs button:hover:not([aria-pressed=true]), .row button:hover { background: rgba(20,40,90,.1) } }
 @media (max-width: 940px) { .hero { grid-template-columns: minmax(0,1fr); gap: 48px; padding: 48px 0 64px } .fly { max-width: 440px; width: 100%; margin-inline: auto } .a,.b { grid-column: 1 / -1 } .foot { grid-template-columns: repeat(3, minmax(0,1fr)); gap: 28px 24px } .about { grid-column: 1 / -1 } }
-@media (max-width: 680px) { .demo text { font-size: 19px } nav a.link { display: none } .two, .three, .people, .build { grid-template-columns: minmax(0,1fr) } .foot { grid-template-columns: repeat(2, minmax(0,1fr)); padding: 24px 22px } .foot nav:last-of-type { grid-column: 1 / -1 } .foot nav a { min-height: 44px } .nums { grid-template-columns: minmax(0,1fr) } section { padding: 48px 0 } .card { padding: 22px } .hero .btn { flex: 1 1 100% } }
+@media (max-width: 680px) { .demo text { font-size: 19px } .two, .three, .people, .build { grid-template-columns: minmax(0,1fr) } .foot { grid-template-columns: repeat(2, minmax(0,1fr)); padding: 24px 22px } .foot nav:last-of-type { grid-column: 1 / -1 } .foot nav a { min-height: 44px } .nums { grid-template-columns: minmax(0,1fr) } section { padding: 48px 0 } .card { padding: 22px } .hero .btn { flex: 1 1 100% } }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto } *, *::before { transition-duration: .01ms !important } }
 .tile .words { min-width: 0 }
+
+/* The changelog: a page without the moving sky. */
+.calm { background: radial-gradient(60rem 34rem at 88% -6rem, #cfe0ff, transparent 70%), radial-gradient(46rem 30rem at -4% 14rem, #dcefff, transparent 70%), radial-gradient(50rem 34rem at 70% 60rem, #e8e2ff, transparent 72%), #eef4ff }
+nav a.link[aria-current] { background: rgba(110,155,248,.2) }
+.intro { padding: 72px 0 32px } .intro p { margin-top: 18px; font-size: 1.25rem; color: #33405f; max-width: 34em }
+.jump { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 24px }
+.jump a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 15px; border: 1px solid var(--line); background: rgba(255,255,255,.7); color: var(--ink); font-weight: 600; text-decoration: none; font-variant-numeric: tabular-nums }
+.ver { display: grid; grid-template-columns: 200px minmax(0,1fr); gap: 24px 48px; padding: 48px 0; border-top: 1px solid var(--line); scroll-margin-top: 72px }
+.when { position: sticky; top: 104px; align-self: start; display: flex; flex-direction: column; align-items: flex-start } .when p { color: var(--soft); margin-top: 6px }
+.when h2 { font-variant-numeric: tabular-nums } .when .btn { margin-top: 18px; min-height: 46px; padding: 0 20px; border-radius: 16px; font-size: 1rem } .when .on { min-height: 44px; display: inline-flex; align-items: center; margin-top: 6px }
+.what .lead { font: 500 1.375rem/1.4 var(--display); letter-spacing: -.012em; max-width: 34em; margin-bottom: 24px }
+.parts { display: grid; gap: 16px } .parts section { padding: 26px 28px } .parts li b { color: var(--ink); font-weight: 600 } .parts li + li { margin-top: 10px }
+.shown { display: grid; grid-template-columns: minmax(0,1fr) 300px; gap: 28px; align-items: start } .shown img { width: 100%; height: auto; border-radius: 24px; box-shadow: 0 24px 56px -24px rgba(34,62,140,.5) }
+@media (hover:hover) and (pointer:fine) { .jump a:hover { background: #fff } }
+@media (max-width: 940px) { .shown { grid-template-columns: minmax(0,1fr) } .shown img { max-width: 320px; margin-inline: auto } }
+@media (max-width: 680px) { .intro { padding: 48px 0 24px } .ver { grid-template-columns: minmax(0,1fr); padding: 40px 0 } .when { position: static; flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 4px 16px } .when p, .when .btn, .when .on { margin-top: 0 } .parts section { padding: 22px } }
+@media (max-width: 800px) { nav a.link:not([href="/changelog"]) { display: none } }

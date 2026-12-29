@@ -183,3 +183,19 @@ install, update by a newer download, uninstall that leaves nothing.
 cause of the first run was not proven; a real key press during it is possible.
 
 **Not checked:** shortcuts pressed by hand with Ctrl or Alt, a real Bluetooth headset, the dark theme on Windows 10.
+
+## 2026-12-30: Changelog
+
+**Asked for:** see how Smooth and Argus write and show their changelogs, and a changelog page on the website, in separate parts.
+
+**Seen:** Smooth keeps one `CHANGELOG.md`; the part of a version becomes its release text, and the program shows it before an update.
+Argus has one file per language, signed notes in its update window, and "What's new" once after an update.
+
+**Done:** `CHANGELOG.md` with a part for each version, `tools/changelog.mjs` makes `site/changelog/index.html` from it (New, Better,
+Fixed each in a card), linked from the bar, the version number and the footer of the front page. `tools/release.ps1` stops if the
+version has no part or the page is old, and writes the release text to `target/ship/notes.md`. "What is new" in the tray menu
+opens this page.
+
+**Checked:** fmt, clippy, 23 tests; the page at 1280, 700 and 390 pixels, no dead links, nothing wider than the screen.
+
+**To do at the release:** set the date of 0.3.0 in `CHANGELOG.md` to that day.

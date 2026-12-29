@@ -1,7 +1,11 @@
 //! The flyout itself: what is on it, where, how it moves and what a click does.
 //! Nothing here talks to Windows, so it can be tested on its own.
 
+mod page;
+
 use crate::audio::{App, Cmd, Kind, Level, Peaks, Snap};
+use crate::settings::{Accent, Change, Look, Settings, Size, Which};
+pub use page::{Link, Switch};
 use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 
@@ -13,6 +17,8 @@ const TILE: f32 = 60.;
 const MASTER: f32 = 42.;
 const APP: f32 = 44.;
 const ICON_ZONE: f32 = 44.;
+/// The colour in the dark theme when nobody chose another.
+const SWELL: u32 = 0x7FA6FB;
 
 #[derive(Clone, Copy, PartialEq, Debug, Default)]
 pub struct Rect {
@@ -112,7 +118,7 @@ pub fn theme(light: bool, accent: Option<u32>, glass: bool) -> Theme {
             quiet: Color::hex(0xFFFFFF, 0.66),
             tile: Color::hex(0xFFFFFF, 0.075),
             hover: Color::hex(0xFFFFFF, 0.06),
-            accent: accent_of(0x7FA6FB),
+            accent: accent_of(SWELL),
             ink: Color::hex(0x0B1220, 1.),
         }
     };
@@ -168,6 +174,17 @@ pub enum Hit {
     Chip(String, Option<String>),
     Settings,
     Scroll,
+    // From here on they are on the settings page.
+    Back,
+    Switch(Switch),
+    Look(Look),
+    Size(Size),
+    Colour(Accent),
+    Keys(Which),
+    NoKeys(Which),
+    /// An app and its name.
+    Known(String, String),
+    Link(Link),
 }
 
 impl Hit {
@@ -183,8 +200,15 @@ impl Hit {
 
 pub enum Action {
     Sound(Cmd),
-    Settings,
+    Change(Change),
+    Link(Link),
     Close,
+}
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Page {
+    Mixer,
+    Settings,
 }
 
 #[derive(Clone, PartialEq, Debug)]
@@ -197,6 +221,15 @@ enum Part {
     App(String),
     Chips(String),
     Empty,
+    Back,
+    Title(&'static str),
+    Switch(Switch),
+    Looks,
+    Sizes,
+    Colours,
+    Keys(Which),
+    Known(String, String),
+    Link(Link),
 }
 
 #[derive(Clone, Debug)]
@@ -213,6 +246,16 @@ pub struct View {
     /// Off when Windows is told not to animate.
     pub motion: bool,
     pub max_height: f32,
+    pub settings: Settings,
+    /// A newer version that can be installed.
+    pub offer: Option<String>,
+    /// The shortcut that gets the next keys.
+    pub listening: Option<Which>,
+    /// The last keys could not be a shortcut.
+    pub wrong_keys: bool,
+    /// Shortcuts that belong to another program.
+    pub taken: [bool; 2],
+    page: Page,
     order: Vec<String>,
     devices_open: bool,
     route_open: Option<String>,
@@ -237,6 +280,12 @@ impl View {
             theme,
             motion: true,
             max_height: 700.,
+            settings: Settings::default(),
+            offer: None,
+            listening: None,
+            wrong_keys: false,
+            taken: [false; 2],
+            page: Page::Mixer,
             order: vec![],
             devices_open: false,
             route_open: None,
@@ -256,6 +305,8 @@ impl View {
 
     /// Fresh each time it opens: nothing expanded, apps that play on top.
     pub fn open(&mut self, snap: Snap) {
+        self.page = Page::Mixer;
+        self.listening = None;
         self.order.clear();
         self.devices_open = false;
         self.route_open = None;
@@ -273,8 +324,10 @@ impl View {
     pub fn update(&mut self, snap: Snap) {
         self.snap = snap;
         let first = self.order.is_empty();
-        self.order.retain(|key| self.snap.apps.iter().any(|a| &a.key == key));
-        let mut new: Vec<&App> = self.snap.apps.iter().filter(|a| !self.order.contains(&a.key)).collect();
+        let hidden = &self.settings.hidden;
+        self.order.retain(|key| !hidden.contains_key(key) && self.snap.apps.iter().any(|a| &a.key == key));
+        let fresh = |a: &&App| !self.order.contains(&a.key) && !hidden.contains_key(&a.key);
+        let mut new: Vec<&App> = self.snap.apps.iter().filter(fresh).collect();
         new.sort_by_key(|a| (a.system, first && !a.playing, a.name.to_lowercase()));
         let new: Vec<String> = new.iter().map(|a| a.key.clone()).collect();
         // Rows never swap places while the flyout is open; new ones join above the system sounds.
@@ -307,6 +360,9 @@ impl View {
 
     /// Where everything goes, and the height of the whole flyout.
     fn layout(&self) -> (Vec<Item>, f32, f32) {
+        if self.page == Page::Settings {
+            return self.settings_layout();
+        }
         let mut items = vec![];
         let inner = WIDTH - PAD * 2.;
         let mut y = PAD;
@@ -525,14 +581,13 @@ impl View {
                 self.ring(p, button, 16., &Hit::Settings);
             }
             Part::Empty => {
-                p.text("No app is playing sound", Font::Body, Align::Center, rect(r.x, r.y + 4., r.w, 22.), t.text.fade(a));
-                p.text(
-                    "Play something and it shows up here",
-                    Font::Small,
-                    Align::Center,
-                    rect(r.x, r.y + 25., r.w, 20.),
-                    t.quiet.fade(a),
-                );
+                let (what, then) = if self.snap.apps.is_empty() {
+                    ("No app is playing sound", "Play something and it shows up here")
+                } else {
+                    ("All apps are hidden", "Show them again in the settings")
+                };
+                p.text(what, Font::Body, Align::Center, rect(r.x, r.y + 4., r.w, 22.), t.text.fade(a));
+                p.text(then, Font::Small, Align::Center, rect(r.x, r.y + 25., r.w, 20.), t.quiet.fade(a));
             }
             Part::App(key) => {
                 let Some(app) = self.app(key).cloned() else { return };
@@ -555,6 +610,7 @@ impl View {
                     self.ring(p, c, 15., &hit);
                 }
             }
+            part => self.draw_setting(part, r, a, dt, p, within),
         }
     }
 
@@ -681,6 +737,7 @@ impl View {
     pub fn down(&mut self, x: f32, y: f32) -> Vec<Action> {
         self.pointer = Some((x, y));
         self.focus = None;
+        self.listening = None;
         match self.hit(x, y) {
             Some(hit @ (Hit::Master | Hit::App(_))) => {
                 self.drag = Some(hit.clone());
@@ -757,8 +814,12 @@ impl View {
                 }
                 vec![Action::Sound(Cmd::Route(key.clone(), to.clone()))]
             }
-            Hit::Settings => vec![Action::Settings],
+            Hit::Settings => {
+                self.turn_to(Page::Settings);
+                vec![]
+            }
             Hit::Scroll => vec![],
+            hit => self.press_setting(hit),
         }
     }
 
@@ -780,8 +841,15 @@ impl View {
     }
 
     pub fn key(&mut self, key: Key) -> Vec<Action> {
-        if key == Key::Escape {
-            return vec![Action::Close];
+        match (key, self.page) {
+            (Key::Escape, Page::Mixer) => return vec![Action::Close],
+            (Key::Escape, Page::Settings) => {
+                self.turn_to(Page::Mixer);
+                return vec![];
+            }
+            // These change a volume, and there is none on this page.
+            (Key::Less | Key::More | Key::Mute | Key::Route, Page::Settings) => return vec![],
+            _ => {}
         }
         let stops = self.stops();
         let at = self.focus.as_ref().and_then(|f| stops.iter().position(|s| s == f));
@@ -814,32 +882,32 @@ impl View {
     }
 
     fn stops(&self) -> Vec<Hit> {
-        let mut out = vec![];
-        for item in self.layout().0 {
-            match item.part {
-                Part::Output => out.push(Hit::Output),
-                Part::Mic => out.push(Hit::Mic),
-                Part::Device(i) => out.push(Hit::Device(self.snap.outputs[i].id.clone())),
-                Part::Master => out.push(Hit::Master),
-                Part::Heading => out.push(Hit::Settings),
-                Part::App(key) => out.push(Hit::App(key)),
-                Part::Chips(key) => {
-                    out.push(Hit::Chip(key.clone(), None));
-                    out.extend(self.snap.outputs.iter().map(|d| Hit::Chip(key.clone(), Some(d.id.clone()))));
-                }
-                Part::Empty => {}
+        self.layout().0.iter().flat_map(|item| self.stops_of(&item.part)).collect()
+    }
+
+    fn stops_of(&self, part: &Part) -> Vec<Hit> {
+        match part {
+            Part::Output => vec![Hit::Output],
+            Part::Mic => vec![Hit::Mic],
+            Part::Device(i) => vec![Hit::Device(self.snap.outputs[*i].id.clone())],
+            Part::Master => vec![Hit::Master],
+            Part::Heading => vec![Hit::Settings],
+            Part::App(key) => vec![Hit::App(key.clone())],
+            Part::Chips(key) => {
+                let outputs = self.snap.outputs.iter().map(|d| Some(d.id.clone()));
+                std::iter::once(None).chain(outputs).map(|to| Hit::Chip(key.clone(), to)).collect()
             }
+            part => self.setting_stops(part),
         }
-        out
     }
 
     fn focus_on(&mut self, stops: &[Hit], at: usize) {
         self.focus = stops.get(at).cloned();
-        let Some(Hit::App(key) | Hit::Chip(key, _)) = &self.focus else { return };
+        let Some(focus) = &self.focus else { return };
         // Bring the row into view.
         let (items, height, _) = self.layout();
         let top = Self::list_top(&items);
-        if let Some(item) = items.iter().find(|i| i.part == Part::App(key.clone())) {
+        if let Some(item) = items.iter().find(|i| i.scrolls && self.stops_of(&i.part).contains(focus)) {
             let low = item.r.y + item.r.h + PAD - height;
             let high = item.r.y - top;
             self.scroll.to = self.scroll.to.clamp(low.max(0.).min(high), high);
@@ -1038,6 +1106,52 @@ mod tests {
         }
         let focus = v.focus.clone().unwrap();
         assert!(v.hits.iter().any(|(_, h)| *h == focus), "the chosen row is in view");
+    }
+
+    #[test]
+    fn the_settings_open_change_and_close() {
+        let mut v = view(vec![app("Music", true), app("Browser", false)]);
+        let draw = |v: &mut View| {
+            for _ in 0..200 {
+                v.frame(0.016, &Peaks::default(), &mut Blank);
+            }
+        };
+        v.press(&Hit::Settings);
+        draw(&mut v);
+        let (x, y) = middle(&v, &Hit::Switch(Switch::Remember));
+        assert!(matches!(&v.down(x, y)[..], [Action::Change(Change::Remember(false))]));
+        assert!(!v.settings.remember);
+        // The keyboard reaches every part, and nothing here changes a volume.
+        for _ in 0..v.stops().len() {
+            v.key(Key::Next);
+            draw(&mut v);
+            let focus = v.focus.clone().unwrap();
+            assert!(v.hits.iter().any(|(_, h)| *h == focus), "{focus:?} is in view");
+            assert!(v.key(Key::More).is_empty());
+        }
+        assert!(v.key(Key::Escape).is_empty());
+        assert!(matches!(&v.key(Key::Escape)[..], [Action::Close]));
+    }
+
+    #[test]
+    fn a_hidden_app_leaves_the_list_and_can_come_back() {
+        let mut v = view(vec![app("Music", true), app("Browser", false)]);
+        let music = Hit::Known("music".into(), "Music".into());
+        v.press(&Hit::Settings);
+        v.press(&music);
+        // It can be shown again even when it is not running.
+        let mut snap = v.snap.clone();
+        snap.apps.retain(|a| a.key != "music");
+        v.update(snap.clone());
+        assert!(v.stops().contains(&music));
+        v.press(&Hit::Back);
+        snap.apps.push(app("Music", true));
+        v.update(snap);
+        assert_eq!(v.order, ["browser"]);
+        v.press(&Hit::Settings);
+        v.press(&music);
+        v.press(&Hit::Back);
+        assert_eq!(v.order, ["browser", "music"]);
     }
 
     #[test]

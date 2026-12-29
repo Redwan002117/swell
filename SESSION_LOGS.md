@@ -166,3 +166,20 @@ first. The install check is now before it, and asks the running copy to leave.
 leaves nothing.
 
 **Tray label, same day:** it only said "Microlab: 100%", beside EarTrumpet's "EarTrumpet: 100% - Microlab". Now "Swell: 100% - Microlab".
+
+## 2026-12-30: Swell 0.3.0, settings
+
+**Asked for:** settings of its own, and the tests on Windows 10 as well.
+
+**Done:** a settings page inside the mixer, behind the gear: start with Windows, remember volumes, updates, theme, size, colour, two
+shortcuts and hidden apps. New `src/settings.rs` and `src/ui/page.rs`; `src/main.rs`, `src/ui.rs` and `src/tray.rs` follow them. The
+tray menu lost its ticks and opens the page instead.
+
+**Checked:** fmt, clippy, 23 tests on Windows 11. On a Windows 10 laptop (build 19045): all 24 tests, and 19 checks with trial copies:
+settings kept, a shortcut taken in Windows, an app hidden, Escape, update after a click, a version that does not start taken back,
+install, update by a newer download, uninstall that leaves nothing.
+
+**Test fault, not Swell:** a first run on Windows 11 failed three steps. The repeated run, logging every step, passed them all. The
+cause of the first run was not proven; a real key press during it is possible.
+
+**Not checked:** shortcuts pressed by hand with Ctrl or Alt, a real Bluetooth headset, the dark theme on Windows 10.

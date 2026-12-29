@@ -22,10 +22,10 @@ touches:
 
 ## Decided
 Swell keeps only the volume of each app. Windows already remembers which output an app plays through and how loud each output is, so a second copy would only disagree with it. The volume is given back once per new sound stream, so a change the app or Windows makes afterwards wins.
-The website is on GitHub Pages and loads nothing from other sites. Pages can't send headers, so the content security policy is a meta tag, and that rules out inline styles and scripts.
-In the code: src/memory.rs, src/audio.rs (`listen`), src/tray.rs (`first_start`), .github/workflows/pages.yml.
+The website is on Vercel (project swell-mixer, published by hand from `site/`) and loads nothing from other sites. The content security policy rules out inline styles and scripts.
+In the code: src/memory.rs, src/audio.rs (`listen`), src/tray.rs (`first_start`), site/vercel.json.
 ## Tried and ruled out
-Vercel for the page: the first upload of a new project became public at once although a preview was asked for.
+GitHub Pages: its job never started, because GitHub had locked the account over a billing issue. On Vercel the first upload of a new project is public at once, even when a preview is asked for.
 A file for the volumes: the registry changes one value at a time, with nothing to write as a whole.
 ## Watch out
 The repository only allows actions of GitHub pinned by commit.

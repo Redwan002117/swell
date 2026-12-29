@@ -174,7 +174,8 @@ impl Program {
             let scale = self.scale;
             let px = |v: f32| (v * scale).round() as i32;
             let size = (px(WIDTH + MARGIN * 2.), px(self.view.max_height + MARGIN * 2.));
-            let (x, y) = ui::place(at.x, (px(WIDTH), px(self.view.max_height)), list(about.rcMonitor), list(about.rcWork), self.scale);
+            let (x, y) =
+                ui::place(at.x, (px(WIDTH), px(self.view.max_height)), list(about.rcMonitor), list(about.rcWork), self.scale);
 
             self.view.theme = ui::theme(tray::light_apps(), tray::accent());
             if !tray::see_through() {

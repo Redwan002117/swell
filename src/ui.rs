@@ -94,7 +94,7 @@ pub fn theme(light: bool, accent: Option<u32>) -> Theme {
     let accent_of = |usual: u32| Color::hex(accent.unwrap_or(usual), 1.);
     let mut t = if light {
         Theme {
-            glass: Color::hex(0xF3F5F9, 0.74),
+            glass: Color::hex(0xF3F5F9, 0.86),
             edge: Color::hex(0x000000, 0.10),
             text: Color::hex(0x14171F, 1.),
             quiet: Color::hex(0x14171F, 0.64),
@@ -355,7 +355,11 @@ impl View {
         let motion = self.motion;
         let s = self.anim.entry(id.clone()).or_insert_with(|| Spring::at(from));
         s.to = to;
-        if motion { s.step(dt, speed) } else { *s = Spring::at(to) }
+        if motion {
+            s.step(dt, speed)
+        } else {
+            *s = Spring::at(to)
+        }
         let x = s.x;
         self.used.insert(id);
         x
@@ -382,7 +386,7 @@ impl View {
         self.hits.clear();
         let list_top = Self::list_top(&items);
         let panel = rect(0., 0., WIDTH, self.height.x);
-        p.clip(panel, RADIUS);
+        p.clip(panel, 0.);
 
         for item in items.iter().filter(|i| !i.scrolls) {
             self.draw(item, 0., dt, peaks, p, panel);
@@ -469,7 +473,13 @@ impl View {
                 p.text(device_glyph(d.kind), Font::Glyph, Align::Center, rect(r.x + 4., r.y, 36., r.h), ink.fade(a));
                 p.text(&d.name, Font::Body, Align::Left, rect(r.x + 44., r.y, r.w - 84., r.h), t.text.fade(a));
                 if on > 0.01 {
-                    p.text("\u{E73E}", Font::GlyphSmall, Align::Center, rect(r.x + r.w - 36., r.y, 28., r.h), t.accent.fade(on * a));
+                    p.text(
+                        "\u{E73E}",
+                        Font::GlyphSmall,
+                        Align::Center,
+                        rect(r.x + r.w - 36., r.y, 28., r.h),
+                        t.accent.fade(on * a),
+                    );
                 }
                 self.hits.push((r, hit.clone()));
                 self.ring(p, r, 13., &hit);
@@ -484,11 +494,8 @@ impl View {
                 let fill = t.quiet.fade(0.55).mix(t.accent, color);
                 p.fill(r, r.h / 2., t.tile);
                 p.fill(r, r.h / 2., t.hover.fade(hover));
-                p.clip(r, r.h / 2.);
-                let edge = |part: f32| rect(r.x + r.w * part - r.w, r.y, r.w, r.h);
-                p.fill(edge(v), r.h / 2., fill);
-                p.fill(edge(v * peak), r.h / 2., Color::hex(0xFFFFFF, 0.24));
-                p.unclip();
+                bar(p, r, r.h / 2., v, fill);
+                bar(p, r, r.h / 2., v * peak, Color::hex(0xFFFFFF, 0.24));
                 // The words change colour exactly where the filled part ends.
                 let split = r.x + r.w * v - if v < 0.99 { 5. } else { 0. };
                 for (part, ink) in [
@@ -515,7 +522,13 @@ impl View {
             }
             Part::Empty => {
                 p.text("No app is playing sound", Font::Body, Align::Center, rect(r.x, r.y + 4., r.w, 22.), t.text.fade(a));
-                p.text("Play something and it shows up here", Font::Small, Align::Center, rect(r.x, r.y + 25., r.w, 20.), t.quiet.fade(a));
+                p.text(
+                    "Play something and it shows up here",
+                    Font::Small,
+                    Align::Center,
+                    rect(r.x, r.y + 25., r.w, 20.),
+                    t.quiet.fade(a),
+                );
             }
             Part::App(key) => {
                 let Some(app) = self.app(key).cloned() else { return };
@@ -553,12 +566,9 @@ impl View {
         let on = self.glide(format!("on {}", app.key), !level.muted as u8 as f32, 1., dt, 24.);
         let radius = 15.;
         p.fill(r, radius, t.tile.fade(a));
-        p.clip(r, radius);
-        let edge = |part: f32| rect(r.x + r.w * part - r.w, r.y, r.w, r.h);
         let color = t.quiet.fade(0.18).mix(t.accent.fade(0.30), on);
-        p.fill(edge(v), radius, color.fade(a));
-        p.fill(edge(v * peak), radius, t.accent.fade(0.34 * a));
-        p.unclip();
+        bar(p, r, radius, v, color.fade(a));
+        bar(p, r, radius, v * peak, t.accent.fade(0.34 * a));
         p.fill(r, radius, t.hover.fade(hover * a));
 
         let dim = a * (0.5 + 0.5 * on);
@@ -843,6 +853,21 @@ pub enum Key {
     Press,
     Route,
     Escape,
+}
+
+/// The filled part of a row, from its left end.
+fn bar(p: &mut dyn Painter, r: Rect, radius: f32, part: f32, color: Color) {
+    let w = r.w * part;
+    if w < 0.5 {
+        return;
+    }
+    if w >= radius * 2. {
+        return p.fill(Rect { w, ..r }, radius, color);
+    }
+    // Too short for its own round corners, so cut it out of the row. This costs far more to draw.
+    p.clip(r, radius);
+    p.fill(rect(r.x + w - r.w, r.y, r.w, r.h), radius, color);
+    p.unclip();
 }
 
 fn mute(hit: &Hit, on: bool) -> Cmd {

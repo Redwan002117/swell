@@ -120,7 +120,10 @@ pub fn report() -> String {
                     let (name, _) = apps::who(pid).look();
                     let route = get_route(pid).unwrap_or("default".into());
                     let state = control.GetState()?.0;
-                    out += &format!("{} | {name} ({pid}) | state {state} | volume {volume:.3} | level {peak:.4} | goes to {route}\n", device.name);
+                    out += &format!(
+                        "{} | {name} ({pid}) | state {state} | volume {volume:.3} | level {peak:.4} | goes to {route}\n",
+                        device.name
+                    );
                     Ok(())
                 })?;
             }
@@ -140,6 +143,7 @@ struct Session {
     volume: ISimpleAudioVolume,
     meter: Option<IAudioMeterInformation>,
     control: IAudioSessionControl2,
+    playing: bool,
 }
 
 struct Worker {
@@ -204,9 +208,9 @@ impl Worker {
         let mut found = Instant::now();
         let mut read = Instant::now();
         loop {
-            // Hidden: sleep until something happens. Open: read the levels about 90 times a second.
+            // Hidden: sleep until something happens. Open: read the levels about once per picture.
             let first = if self.visible {
-                match rx.recv_timeout(Duration::from_millis(11)) {
+                match rx.recv_timeout(Duration::from_millis(15)) {
                     Ok(cmd) => Some(cmd),
                     Err(RecvTimeoutError::Timeout) => None,
                     Err(RecvTimeoutError::Disconnected) => return,
@@ -249,7 +253,7 @@ impl Worker {
             }
             if self.visible {
                 self.peaks();
-                stale |= read.elapsed() > Duration::from_millis(100);
+                stale |= read.elapsed() > Duration::from_millis(150);
             }
             if stale || devices {
                 self.publish();
@@ -315,10 +319,7 @@ impl Worker {
         self.outputs = list(&self.enumerator).unwrap_or_default();
         self.main = self.open_main().ok();
         self.mic = unsafe {
-            self.enumerator
-                .GetDefaultAudioEndpoint(eCapture, eConsole)
-                .and_then(|d| Ok((describe(&d)?, activate(&d)?)))
-                .ok()
+            self.enumerator.GetDefaultAudioEndpoint(eCapture, eConsole).and_then(|d| Ok((describe(&d)?, activate(&d)?))).ok()
         };
     }
 
@@ -358,6 +359,7 @@ impl Worker {
                     device: device.id.clone(),
                     volume: control.cast()?,
                     meter: control.cast().ok(),
+                    playing: control.GetState()? == AudioSessionStateActive,
                     control,
                 });
                 Ok(())
@@ -370,7 +372,8 @@ impl Worker {
 
     fn peaks(&mut self) {
         let mut apps: HashMap<String, f32> = HashMap::new();
-        for s in &self.sessions {
+        // Each question to Windows costs time, so silent apps are not asked.
+        for s in self.sessions.iter().filter(|s| s.playing) {
             let peak = s.meter.as_ref().and_then(|m| unsafe { m.GetPeakValue().ok() }).unwrap_or(0.);
             let top = apps.entry(s.key.clone()).or_default();
             *top = top.max(peak);
@@ -394,7 +397,7 @@ impl Worker {
                 self.routes.entry(pid).or_insert_with(|| get_route(pid));
             }
         }
-        for s in &self.sessions {
+        for s in &mut self.sessions {
             let level = unsafe {
                 Level {
                     volume: s.volume.GetMasterVolume().unwrap_or(1.),
@@ -402,6 +405,7 @@ impl Worker {
                 }
             };
             let playing = unsafe { s.control.GetState() }.is_ok_and(|state| state == AudioSessionStateActive);
+            s.playing = playing;
             // One program often has several streams: show the one that plays, or else the one it will use next.
             let route = self.routes.get(&s.pid).cloned().flatten();
             let next = route.as_deref().or(self.main.as_ref().map(|m| m.device.id.as_str())) == Some(&s.device);

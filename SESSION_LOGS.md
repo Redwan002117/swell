@@ -129,3 +129,5 @@ Microsoft. The failed GitHub Pages deployment, its environment and its run were 
 **Numbers and taking part, same day:** `/api/downloads` became `/api/numbers` (`site/api/numbers.mjs`) with downloads, stars and the
 newest version, shown under the first buttons, also at zero. New section "Take part": star, bug report, idea. The two forms are in
 `.github/ISSUE_TEMPLATE/` and work once they are on `main`; until then GitHub opens an empty report.
+
+**Links, same day:** links to other sites open in a new tab; the download, email and jumps in the page do not.

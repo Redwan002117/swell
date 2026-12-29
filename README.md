@@ -112,7 +112,8 @@ The program is `target\release\swell.exe`. It runs by itself: there is nothing e
 | `src/tray.rs` | Tray icon, its menu and starting with Windows |
 | `src/memory.rs` | The volumes it remembers |
 | `src/main.rs` | The window |
-| `site/` | The website, one page without a build step |
+| `CHANGELOG.md` | What changed in each version. `node tools/changelog.mjs` makes the page for the website from it |
+| `site/` | The website |
 
 ## Help out
 

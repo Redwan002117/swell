@@ -1,0 +1,64 @@
+# Changes
+
+What is under a version here becomes the text of its release and its part of https://swell.bohuvuj.com/changelog. So it is written
+for those who use Swell: what they will notice, in plain words. After a change run `node tools/changelog.mjs`.
+
+## 0.3.0 - 2026-12-30
+
+Swell has settings of its own. The gear in the mixer opens them.
+
+![The settings of Swell in the light theme](/changelog/0.3.0.png)
+
+### New
+
+- **Your look.** Light, dark or the same as Windows, in three sizes and seven colours.
+- **Shortcuts that work in every program.** One opens Swell, one mutes everything. You choose the keys, and Swell says so if another program already has them.
+- **Hide apps.** What you don't want to see stays out of the list, and comes back with one click.
+
+### Better
+
+- **A shorter tray menu.** Starting with Windows, remembering volumes and looking for updates are now in the settings.
+- **Escape goes back** from the settings to the mixer first, then closes it.
+
+## 0.2.1 - 2026-12-30
+
+Swell can install itself, so you can delete the file you downloaded.
+
+### New
+
+- **Install.** The first start asks. Yes puts Swell into your programs and the Start menu, and it starts with Windows. No administrator is needed.
+- **Uninstall.** It is listed under "Installed apps" in the settings of Windows. Nothing of Swell stays behind.
+- **Or a single file, as before.** Choose No and keep the file where it is. "Install on this computer" in the tray menu does it later.
+
+### Better
+
+- **The label in the tray** starts with Swell's name.
+
+## 0.2.0 - 2026-12-30
+
+Swell updates itself, and has its own icon.
+
+### New
+
+- **Updates.** Swell looks for a new version in the background and tells you once. Click, and it is back within a few seconds. If the new version does not start, the old one returns.
+- **Its own icon in the tray.** The bars show the volume, and a line through them means muted.
+- **Signed.** The file is signed by Bohuvuj. Windows does not know our certificate yet, so it may still warn you the first time.
+
+### Fixed
+
+- **The mixer stays on top.** It no longer goes behind programs that cover the whole screen, such as Smooth.
+
+### Good to know
+
+- **From 0.1.0 to here by hand.** That version can't update itself. Quit Swell, download `swell.exe` and put it in the same place. Your volumes stay.
+
+## 0.1.0 - 2026-12-30
+
+The first release: a small volume mixer for the tray of Windows 10 and 11.
+
+### New
+
+- **A volume and an output for each app**, with a live picture of who is loud.
+- **Mute with one click**, the microphone too.
+- **It remembers** the volume of each app, and starts with Windows.
+- **One file.** Nothing to install and no account.

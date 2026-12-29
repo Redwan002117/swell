@@ -53,6 +53,13 @@ thread_local! {
     static PROGRAM: RefCell<Option<Program>> = const { RefCell::new(None) };
 }
 
+static GLASS: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+
+/// Whether Windows can show what is behind the flyout.
+pub fn glass() -> bool {
+    GLASS.get().is_some_and(|g| *g)
+}
+
 fn with<T>(f: impl FnOnce(&mut Program) -> T) -> Option<T> {
     // Windows can call the window again while it is still busy with an earlier call.
     PROGRAM.with(|p| p.try_borrow_mut().ok().and_then(|mut p| p.as_mut().map(f)))
@@ -97,7 +104,10 @@ fn main() -> Result<()> {
             None,
         )?;
         let on = BOOL(1);
-        let _ = DwmSetWindowAttribute(window, DWMWA_USE_HOSTBACKDROPBRUSH, &on as *const _ as _, 4);
+        let accepted = DwmSetWindowAttribute(window, DWMWA_USE_HOSTBACKDROPBRUSH, &on as *const _ as _, 4).is_ok();
+        // Windows 10 has no blur for this kind of window.
+        let glass = accepted && tray::windows_11();
+        let _ = GLASS.set(glass);
         let square = DWMWCP_DONOTROUND;
         let _ = DwmSetWindowAttribute(window, DWMWA_WINDOW_CORNER_PREFERENCE, &square as *const _ as _, 4);
 
@@ -110,7 +120,7 @@ fn main() -> Result<()> {
         PROGRAM.set(Some(Program {
             window,
             gfx,
-            view: View::new(ui::theme(false, None)),
+            view: View::new(ui::theme(false, None, glass)),
             sound,
             shared,
             tray,
@@ -177,10 +187,7 @@ impl Program {
             let (x, y) =
                 ui::place(at.x, (px(WIDTH), px(self.view.max_height)), list(about.rcMonitor), list(about.rcWork), self.scale);
 
-            self.view.theme = ui::theme(tray::light_apps(), tray::accent());
-            if !tray::see_through() {
-                self.view.theme.glass.3 = 0.97;
-            }
+            self.view.theme = ui::theme(tray::light_apps(), tray::accent(), glass() && tray::see_through());
             let mut motion = BOOL(1);
             let _ = SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, Some(&mut motion as *mut _ as _), Default::default());
             self.view.motion = motion.as_bool();

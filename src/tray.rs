@@ -231,6 +231,22 @@ fn start_with_windows(on: bool) {
     }
 }
 
+pub fn windows_11() -> bool {
+    let mut text = [0u16; 16];
+    let mut size = size_of_val(&text) as u32;
+    let key = w!("SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion");
+    let read = unsafe {
+        let to = Some(text.as_mut_ptr() as _);
+        RegGetValueW(HKEY_LOCAL_MACHINE, key, w!("CurrentBuildNumber"), RRF_RT_REG_SZ, None, to, Some(&mut size))
+    };
+    read == ERROR_SUCCESS && is_11(&String::from_utf16_lossy(&text))
+}
+
+/// Windows 11 began with build 22000.
+fn is_11(build: &str) -> bool {
+    build.trim_end_matches('\0').parse().is_ok_and(|b: u32| b >= 22000)
+}
+
 /// Lets the menu follow the dark theme. Windows has this only by number.
 fn dark_menus() {
     unsafe {
@@ -240,5 +256,17 @@ fn dark_menus() {
             let set: extern "system" fn(i32) -> i32 = std::mem::transmute(set);
             set(1);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_build_tells_windows_10_from_11() {
+        assert!(!is_11("19045\0\0"));
+        assert!(is_11("22000\0"));
+        assert!(!is_11(""));
     }
 }

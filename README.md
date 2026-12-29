@@ -1,39 +1,67 @@
-# Swell
+<p align="center"><a href="https://swell.bohuvuj.com"><img src="site/og.png" width="100%" alt="Swell: every app at the volume you want"></a></p>
 
-A small volume mixer for the Windows 11 tray. It does the everyday jobs of
-[EarTrumpet](https://github.com/File-New-Project/EarTrumpet) with a look that fits floating bars such as Smooth.
-It is written from scratch in Rust and shares no code with either of them.
+<p align="center">
+  <a href="https://swell.bohuvuj.com"><b>Website</b></a> &nbsp;&nbsp;
+  <a href="#build-it"><b>Build it</b></a> &nbsp;&nbsp;
+  <a href="https://github.com/Redwan002117/swell/issues"><b>Report a problem</b></a> &nbsp;&nbsp;
+  <a href="LICENSE"><b>MIT licence</b></a>
+</p>
 
-![The flyout](docs/flyout.png)
+Swell is a small volume mixer for the tray of Windows 10 and 11. Click the speaker and every app that makes sound is
+there: turn one down, mute it, or send it to another output.
+
+<img align="right" src="docs/flyout.png" width="300" alt="The mixer of Swell on Windows 11, with a row for each app">
+
+- **A volume for each app**, with its own icon and name.
+- **An output for each app.** Music in the speakers, the call in the headphones. Windows remembers it.
+- **See who is loud.** The lighter part inside a row is the sound that app makes right now.
+- **The microphone too.** One click mutes it.
+- **Mouse, wheel or keyboard.** Everything works with each of them.
+- **Small.** One file written in Rust, no installer, no account, no tracking.
+- **Quiet.** It uses no processor time while it is closed.
+
+<br clear="right">
 
 ## Use it
 
-- **Click the speaker** in the tray, or start `swell.exe` again, to open it. Click anywhere else or press Esc to close it.
-- **Drag or click a row** to set the volume. The wheel changes it by 2%.
-- **Click an icon** to mute. Middle-click the tray speaker to mute everything.
-- **Click the output** at the top to switch speakers. **Click the microphone** to mute it.
-- **Click the arrow on an app** to send only that app to another output. "Default" follows the rest.
-- **Right-click the speaker** for Start with Windows, the Windows accent colour and Quit.
-
-The lighter part inside a row is how loud the app is right now.
+| Do this | To |
+| --- | --- |
+| Click the speaker in the tray, or start `swell.exe` again | Open the mixer. Click anywhere else to close it |
+| Drag or click a row, or turn the wheel over it | Set the volume |
+| Click an icon | Mute that app |
+| Middle-click the speaker in the tray | Mute everything |
+| Click the output at the top | Switch speakers for all apps |
+| Click the arrow on an app | Send only that app to another output. "Default" follows the rest |
+| Right-click the speaker in the tray | Start with Windows, use the Windows accent colour, or quit |
 
 | Key | What it does |
 | --- | --- |
-| Tab, Up, Down | Move between parts |
-| Left, Right | Volume by 2% |
-| M | Mute |
-| O | Outputs of the chosen app |
-| Enter, Space | Press |
-| Esc | Close |
+| <kbd>Tab</kbd> <kbd>Up</kbd> <kbd>Down</kbd> | Move between the parts |
+| <kbd>Left</kbd> <kbd>Right</kbd> | Change the volume by 2% |
+| <kbd>M</kbd> | Mute |
+| <kbd>O</kbd> | Show the outputs of the chosen app |
+| <kbd>Enter</kbd> <kbd>Space</kbd> | Press |
+| <kbd>Esc</kbd> | Close |
 
 ## Build it
 
+You need [Rust](https://rustup.rs) and the Visual Studio C++ build tools.
+
 ```powershell
+git clone https://github.com/Redwan002117/swell
+cd swell
 cargo build --release
 ```
 
-The program is `target\release\swell.exe`. It needs no installer. `swell.exe --list | more` prints every sound stream
-as Windows reports it, for finding problems.
+The program is `target\release\swell.exe`. It runs by itself: there is nothing else to install.
+
+## What to know
+
+- **Windows 10** shows a solid panel. The blurred glass behind it needs Windows 11.
+- **Choosing outputs** uses two parts of Windows that Microsoft has not documented. A Windows update could break those
+  two. The volumes don't depend on them.
+- **Some older players** change their output only after a restart.
+- **Not there yet:** screen reader support, shortcuts that work everywhere, recording apps, more than one microphone.
 
 ## How it is made
 
@@ -45,12 +73,35 @@ as Windows reports it, for finding problems.
 | `src/draw.rs` | Direct2D drawing and the blurred glass |
 | `src/tray.rs` | Tray icon, menu and settings |
 | `src/main.rs` | The window |
+| `site/` | The website, one page without a build step |
 
-Switching the default output and moving one app use two parts of Windows that Microsoft has not documented.
-A Windows update could break those two; the rest does not depend on them.
+## Help out
 
-Not there yet: screen reader support, shortcuts that work everywhere, recording apps, more than one microphone.
+Problems and ideas are welcome as [issues](https://github.com/Redwan002117/swell/issues), and so are pull requests to
+the `preview` branch. Before you send one:
+
+```powershell
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+cargo test
+```
+
+For a problem with sound, say which Windows you have (`winver`) and add what `swell.exe --list | more` prints. It lists
+the names of your sound devices and programs, so read it before you post it.
+
+## Contributors
+
+<table>
+  <tr>
+    <td align="center"><a href="https://github.com/Redwan002117"><img src="https://avatars.githubusercontent.com/u/125684687?s=160&v=4" width="80" alt=""><br><b>Redwan Rashid Rico</b></a><br>Creator and maintainer</td>
+    <td align="center"><a href="https://github.com/Bohuvuj"><img src="https://avatars.githubusercontent.com/u/275066022?s=160&v=4" width="80" alt=""><br><b>@Bohuvuj</b></a><br>The studio behind it</td>
+  </tr>
+</table>
+
+Written with the help of [Claude Code](https://claude.com/claude-code).
 
 ## Licence
 
-[MIT](LICENSE). Swell is its own program and is not connected to EarTrumpet or Smooth.
+[MIT](LICENSE). The idea of a mixer in the tray comes from [EarTrumpet](https://github.com/File-New-Project/EarTrumpet),
+the calm floating look from [Smooth](https://github.com/fursonek/smooth). Swell is written from scratch, shares no code
+with them and is not connected to either.

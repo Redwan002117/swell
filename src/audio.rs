@@ -118,7 +118,8 @@ pub fn report() -> String {
                     let peak = control.cast::<IAudioMeterInformation>()?.GetPeakValue()?;
                     let volume = control.cast::<ISimpleAudioVolume>()?.GetMasterVolume()?;
                     let (name, _) = apps::who(pid).look();
-                    let route = get_route(pid).unwrap_or("default".into());
+                    let route = router().map(|_| get_route(pid).unwrap_or("default".into()));
+                    let route = route.unwrap_or_else(|e| format!("unknown, {e}"));
                     let state = control.GetState()?.0;
                     out += &format!(
                         "{} | {name} ({pid}) | state {state} | volume {volume:.3} | level {peak:.4} | goes to {route}\n",
@@ -567,7 +568,7 @@ fn set_default(id: &str) -> Result<()> {
     }
 }
 
-/// Windows 10 21H2 and later. The first 3 belong to every WinRT interface, the next 19 are not used.
+/// Windows 11. The first 3 belong to every WinRT interface, the next 19 are not used.
 #[interface("ab3d4648-e242-459f-b02f-541c70306324")]
 unsafe trait IAudioPolicyConfigFactory: IUnknown {
     fn i1(&self) -> HRESULT;
@@ -609,8 +610,18 @@ fn unwrap(route: &str) -> Option<String> {
     (!id.is_empty()).then(|| id.to_string())
 }
 
+/// Windows 10 has the same functions in the same order under another id.
+const WINDOWS_10: GUID = GUID::from_u128(0x2a59116d_6c4f_45e0_a74f_707e3fef9258);
+
 fn router() -> Result<IAudioPolicyConfigFactory> {
-    unsafe { RoGetActivationFactory(&HSTRING::from("Windows.Media.Internal.AudioPolicyConfig")) }
+    unsafe {
+        let factory: IUnknown = RoGetActivationFactory(&HSTRING::from("Windows.Media.Internal.AudioPolicyConfig"))?;
+        factory.cast().or_else(|_| {
+            let mut found = std::ptr::null_mut();
+            factory.query(&WINDOWS_10, &mut found).ok()?;
+            Ok(IAudioPolicyConfigFactory::from_raw(found))
+        })
+    }
 }
 
 fn set_route(pid: u32, id: Option<&str>) -> Result<()> {
@@ -641,5 +652,27 @@ mod tests {
         let id = "{0.0.0.00000000}.{abc}";
         assert_eq!(unwrap(&wrap(id)).as_deref(), Some(id));
         assert_eq!(unwrap(""), None);
+    }
+
+    /// Needs a sound output, so it runs only when asked: `cargo test -- --ignored`.
+    #[test]
+    #[ignore]
+    fn this_windows_lets_a_program_choose_its_output() {
+        unsafe {
+            let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+            let all: IMMDeviceEnumerator = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL).unwrap();
+            let (device, mm) = list(&all).unwrap().remove(0);
+            let id = device.id;
+            // Windows only knows programs that have a sound stream. This one stays silent.
+            let stream: IAudioClient = mm.Activate(CLSCTX_ALL, None).unwrap();
+            let format = stream.GetMixFormat().unwrap();
+            stream.Initialize(AUDCLNT_SHAREMODE_SHARED, 0, 1_000_000, 0, format, None).unwrap();
+            let me = std::process::id();
+            set_route(me, Some(&id)).unwrap();
+            let chosen = get_route(me);
+            set_route(me, None).unwrap();
+            assert_eq!(chosen.map(|c| c.to_lowercase()), Some(id.to_lowercase()));
+            assert_eq!(get_route(me), None);
+        }
     }
 }

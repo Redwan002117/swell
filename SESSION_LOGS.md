@@ -33,3 +33,26 @@ the normal Windows taskbar, a graphics driver restart, unplugging a device while
 files and the whole history were searched for keys, passwords and addresses of the home network: none found.
 
 **Files:** `LICENSE`, `Cargo.toml`, `README.md`, `SESSION_LOGS.md`.
+
+## 2026-12-30: Windows 10, website, README
+
+**Asked for:** a professional README and landing page in Swell's own glossy aurora look, with contributors and Bohuvuj
+credited; Windows 10 support.
+
+**Windows 10, problems found and fixed**
+- Choosing an output for one app failed there: Windows 10 has the same functions under another id. `router()` now asks for both.
+- There is no blurred glass behind this kind of window, so the panel is solid (`ui::theme`, `tray::windows_11`).
+- With transparency effects turned off, on any Windows, the panel was 97% solid and the wallpaper showed through. Now 100%.
+- The rounded glass used a part of Windows 11. It now uses one that Windows 10 has as well.
+- The program needed Microsoft's C++ runtime, which a fresh Windows lacks. It is now inside the file (`.cargo/config.toml`), so
+  the file grew from 454 to 555 KB.
+- `--list` said "default" when Windows could not be asked. Now it says why.
+
+**Checked:** 13 tests on Windows 11 and on a Windows 10 laptop (build 19045), one of them moves a program to an output and back.
+On that laptop the mixer was opened and looked at, in the light theme. On Windows 11 the glass was looked at again.
+The page: 1320 px and 375 px wide, no sideways scrolling.
+
+**Not checked:** clicks and dragging by hand on Windows 10, its own taskbar, the dark theme there.
+
+**Files:** `src/audio.rs`, `src/draw.rs`, `src/main.rs`, `src/tray.rs`, `src/ui.rs`, `.cargo/config.toml`, `site/`, `README.md`,
+`SESSION_LOGS.md`.

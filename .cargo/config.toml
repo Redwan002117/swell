@@ -1,0 +1,3 @@
+# One file that runs on a fresh Windows, without the C++ runtime from Microsoft.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-Ctarget-feature=+crt-static"]

@@ -6,7 +6,7 @@ use crate::ui::{Align, Color, Font, Painter, RADIUS, Rect, Theme};
 use std::collections::HashMap;
 use windows::System::DispatcherQueueController;
 use windows::UI::Composition::Desktop::DesktopWindowTarget;
-use windows::UI::Composition::{Compositor, ContainerVisual, RectangleClip, SpriteVisual};
+use windows::UI::Composition::{CompositionRoundedRectangleGeometry, Compositor, ContainerVisual, SpriteVisual};
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Direct2D::Common::*;
 use windows::Win32::Graphics::Direct2D::*;
@@ -42,7 +42,7 @@ pub struct Gfx {
     glyphs: HSTRING,
     swap: IDXGISwapChain1,
     glass: SpriteVisual,
-    shape: RectangleClip,
+    shape: CompositionRoundedRectangleGeometry,
     root: ContainerVisual,
     _content: SpriteVisual,
     _target: DesktopWindowTarget,
@@ -94,9 +94,12 @@ impl Gfx {
             let root = compositor.CreateContainerVisual()?;
             target.SetRoot(&root)?;
             let glass = compositor.CreateSpriteVisual()?;
-            glass.SetBrush(&compositor.CreateHostBackdropBrush()?)?;
-            let shape = compositor.CreateRectangleClip()?;
-            glass.SetClip(&shape)?;
+            // Windows 10 shows nothing behind this window, so the panel itself is solid there (`ui::theme`).
+            if crate::glass() {
+                glass.SetBrush(&compositor.CreateHostBackdropBrush()?)?;
+            }
+            let shape = compositor.CreateRoundedRectangleGeometry()?;
+            glass.SetClip(&compositor.CreateGeometricClipWithGeometry(&shape)?)?;
             let content = compositor.CreateSpriteVisual()?;
             let surface = compositor.cast::<ICompositorInterop>()?.CreateCompositionSurfaceForSwapChain(&swap)?;
             content.SetBrush(&compositor.CreateSurfaceBrushWithSurface(&surface)?)?;
@@ -189,12 +192,8 @@ impl Gfx {
             self.glass.SetOffset(Vector3 { x: panel.x * s, y: panel.y * s, z: 0. })?;
             self.glass.SetSize(Vector2 { x: panel.w * s, y: panel.h * s })?;
             let corner = Vector2 { x: RADIUS * s, y: RADIUS * s };
-            self.shape.SetRight(panel.w * s)?;
-            self.shape.SetBottom(panel.h * s)?;
-            self.shape.SetTopLeftRadius(corner)?;
-            self.shape.SetTopRightRadius(corner)?;
-            self.shape.SetBottomLeftRadius(corner)?;
-            self.shape.SetBottomRightRadius(corner)?;
+            self.shape.SetSize(Vector2 { x: panel.w * s, y: panel.h * s })?;
+            self.shape.SetCornerRadius(corner)?;
             self.glass_at = panel;
         }
         unsafe {

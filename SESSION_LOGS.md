@@ -120,3 +120,8 @@ name of this computer is inside. It is not signed, so Windows can warn about it.
 **Download counts, same day:** the page asks its own `/api/downloads` (`site/api/downloads.mjs`, a Vercel function), which adds up
 GitHub's counts for `swell.exe` and is kept for an hour. The page shows nothing at zero or without an answer. The README has
 badges for version and downloads. Checked with a made-up count of 1,234 and live.
+
+**Landing polished, same day:** Download is the button in the bar; building it has its own row; both cards beside it are equally
+full; short headphone buttons on one line; even gaps; a few sentences corrected; a real footer with links, contact and a note about
+Microsoft. The failed GitHub Pages deployment, its environment and its run were deleted at the owner's request. Checked in full at
+1280 and 500 pixels, all footer links answer.

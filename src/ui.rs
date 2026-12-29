@@ -901,6 +901,7 @@ fn device_glyph(kind: Kind) -> &'static str {
         Kind::Speakers => "\u{E7F5}",
         Kind::Headphones => "\u{E7F6}",
         Kind::Screen => "\u{E7F4}",
+        Kind::Calls => "\u{E95B}",
     }
 }
 

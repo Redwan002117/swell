@@ -4,6 +4,7 @@
 mod apps;
 mod audio;
 mod draw;
+mod memory;
 mod tray;
 mod ui;
 
@@ -112,7 +113,7 @@ fn main() -> Result<()> {
         let _ = DwmSetWindowAttribute(window, DWMWA_WINDOW_CORNER_PREFERENCE, &square as *const _ as _, 4);
 
         let handle = window.0 as usize;
-        let (sound, shared) = audio::start(move || {
+        let (sound, shared) = audio::start(tray::remembers(), move || {
             let _ = PostMessageW(Some(HWND(handle as _)), WM_SNAP, WPARAM(0), LPARAM(0));
         });
         let gfx = Gfx::new(window, (100, 100), 1., None)?;
@@ -133,7 +134,12 @@ fn main() -> Result<()> {
             size: (100, 100),
             active: false,
         }));
-        with(|p| p.icon());
+        with(|p| {
+            p.icon();
+            if tray::first_start() {
+                p.tray.say("Swell is here", "It starts with Windows. Right-click its speaker to change that.");
+            }
+        });
         if std::env::args().any(|a| a == "--open") {
             let _ = PostMessageW(Some(window), WM_TOGGLE, WPARAM(0), LPARAM(0));
         }
@@ -384,6 +390,9 @@ extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: LPARAM) 
                     tray::Pick::Open => toggle(window, None),
                     tray::Pick::Mixer => open_settings(w!("ms-settings:apps-volume")),
                     tray::Pick::Sound => open_settings(w!("ms-settings:sound")),
+                    tray::Pick::Remember(on) => {
+                        with(|p| p.sound.send(Cmd::Remember(on)));
+                    }
                     tray::Pick::Quit => unsafe { PostQuitMessage(0) },
                     tray::Pick::None => {}
                 }

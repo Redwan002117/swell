@@ -1,7 +1,7 @@
-<p align="center"><a href="https://swell.bohuvuj.com"><img src="site/og.png" width="100%" alt="Swell: every app at the volume you want"></a></p>
+<p align="center"><a href="https://redwan002117.github.io/swell/"><img src="site/og.png" width="100%" alt="Swell: every app at the volume you want"></a></p>
 
 <p align="center">
-  <a href="https://swell.bohuvuj.com"><b>Website</b></a> &nbsp;&nbsp;
+  <a href="https://redwan002117.github.io/swell/"><b>Website</b></a> &nbsp;&nbsp;
   <a href="#build-it"><b>Build it</b></a> &nbsp;&nbsp;
   <a href="https://github.com/Redwan002117/swell/issues"><b>Report a problem</b></a> &nbsp;&nbsp;
   <a href="LICENSE"><b>MIT licence</b></a>
@@ -14,6 +14,7 @@ there: turn one down, mute it, or send it to another output.
 
 - **A volume for each app**, with its own icon and name.
 - **An output for each app.** Music in the speakers, the call in the headphones. Windows remembers it.
+- **It remembers.** An app starts again at the volume you gave it, on whichever output it plays.
 - **See who is loud.** The lighter part inside a row is the sound that app makes right now.
 - **The microphone too.** One click mutes it.
 - **Mouse, wheel or keyboard.** Everything works with each of them.
@@ -32,7 +33,7 @@ there: turn one down, mute it, or send it to another output.
 | Middle-click the speaker in the tray | Mute everything |
 | Click the output at the top | Switch speakers for all apps |
 | Click the arrow on an app | Send only that app to another output. "Default" follows the rest |
-| Right-click the speaker in the tray | Start with Windows, use the Windows accent colour, or quit |
+| Right-click the speaker in the tray | Choose whether Swell starts with Windows and remembers volumes, use the Windows accent colour, or quit |
 
 | Key | What it does |
 | --- | --- |
@@ -54,12 +55,17 @@ cargo build --release
 ```
 
 The program is `target\release\swell.exe`. It runs by itself: there is nothing else to install.
+From its first start on it also starts with Windows. Right-click the speaker to turn that off.
 
 ## What to know
 
 - **Windows 10** shows a solid panel. The blurred glass behind it needs Windows 11.
 - **Choosing outputs** uses two parts of Windows that Microsoft has not documented. A Windows update could break those
   two. The volumes don't depend on them.
+- **Bluetooth headsets** can show up twice in Windows: once for music, and once for calls, which sounds poor. Swell
+  marks the second one "for calls".
+- **What it keeps:** the volume you gave each app and your choices in the menu, in the registry under
+  `HKEY_CURRENT_USER\Software\Swell`. Nothing leaves your computer.
 - **Some older players** change their output only after a restart.
 - **Not there yet:** screen reader support, shortcuts that work everywhere, recording apps, more than one microphone.
 
@@ -71,7 +77,8 @@ The program is `target\release\swell.exe`. It runs by itself: there is nothing e
 | `src/apps.rs` | Names and icons of programs |
 | `src/ui.rs` | Layout, motion, clicks and keys, with tests |
 | `src/draw.rs` | Direct2D drawing and the blurred glass |
-| `src/tray.rs` | Tray icon, menu and settings |
+| `src/tray.rs` | Tray icon, menu, settings and starting with Windows |
+| `src/memory.rs` | The volumes it remembers |
 | `src/main.rs` | The window |
 | `site/` | The website, one page without a build step |
 
@@ -88,6 +95,8 @@ cargo test
 
 For a problem with sound, say which Windows you have (`winver`) and add what `swell.exe --list | more` prints. It lists
 the names of your sound devices and programs, so read it before you post it.
+
+Found a hole in its security? Please read [SECURITY.md](SECURITY.md) and report it in private.
 
 ## Contributors
 

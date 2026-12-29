@@ -1,5 +1,6 @@
 # Builds swell.exe, signs it, and writes swell.update, which tells running copies about it. Publishes nothing.
 # Both files go into one GitHub release named v<version>. Running copies accept only what this certificate signed.
+# notes.md is the text for the release, from CHANGELOG.md.
 param([string]$To = "$PSScriptRoot\..\target\ship")
 $ErrorActionPreference = 'Stop'
 $here = (Resolve-Path "$PSScriptRoot\..").Path
@@ -14,6 +15,13 @@ $cert = Get-ChildItem Cert:\CurrentUser\My -CodeSigningCert | Where-Object {
 } | Select-Object -First 1
 if (-not $cert) { throw 'The signing certificate is not on this computer. Import its backup first.' }
 
+# The changelog is the text of the release and a page of the website. Nothing is built while it lacks this version.
+$version = [regex]::Match([IO.File]::ReadAllText("$here\Cargo.toml"), '(?m)^version = "(.+?)"').Groups[1].Value
+node tools\changelog.mjs --check
+if ($LASTEXITCODE) { throw 'The changelog page is not up to date.' }
+$notes = (node tools\changelog.mjs --notes $version) -join "`n"
+if ($LASTEXITCODE) { throw "Write a part for $version in CHANGELOG.md first." }
+
 # No folder names of this computer in the program.
 # As --config, because RUSTFLAGS would switch off what .cargo\config.toml asks for.
 $names = "target.x86_64-pc-windows-msvc.rustflags=['--remap-path-prefix=$here=swell','--remap-path-prefix=$env:USERPROFILE=home']"
@@ -26,9 +34,9 @@ $tool = (Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signt
 & $tool sign /q /sha1 $cert.Thumbprint /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 /d Swell /du https://swell.bohuvuj.com "$To\swell.exe"
 if ($LASTEXITCODE) { throw 'Signing failed.' }
 
-$version = [regex]::Match([IO.File]::ReadAllText("$here\Cargo.toml"), '(?m)^version = "(.+?)"').Groups[1].Value
 $sum = (Get-FileHash "$To\swell.exe" -Algorithm SHA256).Hash.ToLower()
 $said = "swell $version`nsize $((Get-Item "$To\swell.exe").Length)`nsha256 $sum`n"
 $sign = (Get-Rsa $cert).SignData([Text.Encoding]::ASCII.GetBytes($said), 'SHA256', [Security.Cryptography.RSASignaturePadding]::Pkcs1)
 [IO.File]::WriteAllText("$To\swell.update", "${said}sign $(-join ($sign | ForEach-Object { $_.ToString('x2') }))`n")
+[IO.File]::WriteAllText("$To\notes.md", "$notes`n`nSHA-256 of ``swell.exe``: ``$sum```n")
 "Swell $version, SHA-256 $sum, signed by $($cert.Subject)"

@@ -3,6 +3,7 @@
 <p align="center">
   <a href="https://swell.bohuvuj.com/"><b>Website</b></a> &nbsp;&nbsp;
   <a href="https://github.com/Redwan002117/swell/releases/latest/download/swell.exe"><b>Download</b></a> &nbsp;&nbsp;
+  <a href="CHANGELOG.md"><b>What changed</b></a> &nbsp;&nbsp;
   <a href="#build-it"><b>Build it</b></a> &nbsp;&nbsp;
   <a href="https://github.com/Redwan002117/swell/issues"><b>Report a problem</b></a> &nbsp;&nbsp;
   <a href="LICENSE"><b>MIT licence</b></a>
@@ -24,6 +25,8 @@ there: turn one down, mute it, or send it to another output.
 - **See who is loud.** The lighter part inside a row is the sound that app makes right now.
 - **The microphone too.** One click mutes it.
 - **Mouse, wheel or keyboard.** Everything works with each of them.
+- **Your way.** Light or dark, three sizes, seven colours, shortcuts that work everywhere, and apps you don't want to see
+  stay out of the list.
 - **Small.** One file written in Rust, no installer, no account, no tracking.
 - **Quiet.** It uses no processor time while it is closed.
 
@@ -51,7 +54,8 @@ the notes of [the release](https://github.com/Redwan002117/swell/releases/latest
 | Middle-click Swell in the tray | Mute everything |
 | Click the output at the top | Switch speakers for all apps |
 | Click the arrow on an app | Send only that app to another output. "Default" follows the rest |
-| Right-click Swell in the tray | Install or update it, choose whether it starts with Windows, remembers volumes and looks for updates, use the Windows accent colour, or quit |
+| Click the gear | Open the settings: starting with Windows, updates, look, shortcuts and hidden apps |
+| Right-click Swell in the tray | Settings, the sound settings of Windows, install, update, or quit |
 
 | Key | What it does |
 | --- | --- |
@@ -60,13 +64,30 @@ the notes of [the release](https://github.com/Redwan002117/swell/releases/latest
 | <kbd>M</kbd> | Mute |
 | <kbd>O</kbd> | Show the outputs of the chosen app |
 | <kbd>Enter</kbd> <kbd>Space</kbd> | Press |
-| <kbd>Esc</kbd> | Close |
+| <kbd>Esc</kbd> | Back, then close |
+
+### Settings
+
+<img align="right" src="site/changelog/0.2.2.png" width="230" alt="The settings of Swell in the light theme">
+
+| Part | What you can choose |
+| --- | --- |
+| General | Start with Windows, remember the volume of each app, look for updates |
+| Look | Light, dark or the same as Windows; the size; the colour |
+| Shortcuts | Keys that open Swell or mute everything |
+| Apps in the list | Hide an app, or bring it back |
+
+You can choose two shortcuts that work in every program: one opens the mixer, one mutes everything. They need
+<kbd>Ctrl</kbd>, <kbd>Alt</kbd> or <kbd>Win</kbd>. Swell says so if another program already has them.
+
+<br clear="right">
 
 The icon is a small picture of the volume: its bars grow with it, and a line through them means muted.
 
 **Updates.** Every six hours Swell asks GitHub for a newer version and tells you once if there is one. Nothing is installed
 until you click. Then it is back within a few seconds, and if the new version does not start, the old one returns by itself.
-Only files signed with our key are accepted. "Look for updates by itself" in the menu turns this off. Version 0.1.0 could not
+Only files signed with our key are accepted. "Look for updates by itself" in the settings turns this off, and
+"See what is new" in the tray menu shows the [changes](https://swell.bohuvuj.com/changelog) first. Version 0.1.0 could not
 do this yet, so download once more if you have it.
 
 ## Build it
@@ -88,10 +109,10 @@ The program is `target\release\swell.exe`. It runs by itself: there is nothing e
   two. The volumes don't depend on them.
 - **Bluetooth headsets** can show up twice in Windows: once for music, and once for calls, which sounds poor. Swell
   marks the second one "for calls".
-- **What it keeps:** the volume you gave each app and your choices in the menu, in the registry under
+- **What it keeps:** the volume you gave each app and your settings, in the registry under
   `HKEY_CURRENT_USER\Software\Swell`. Nothing leaves your computer.
 - **Some older players** change their output only after a restart.
-- **Not there yet:** screen reader support, shortcuts that work everywhere, recording apps, more than one microphone.
+- **Not there yet:** screen reader support, recording apps, more than one microphone.
 
 ## How it is made
 
@@ -100,11 +121,14 @@ The program is `target\release\swell.exe`. It runs by itself: there is nothing e
 | `src/audio.rs` | Everything about sound, on its own thread |
 | `src/apps.rs` | Names and icons of programs |
 | `src/ui.rs` | Layout, motion, clicks and keys, with tests |
+| `src/ui/page.rs` | The settings page |
+| `src/settings.rs` | The settings, and where they are kept |
 | `src/draw.rs` | Direct2D drawing and the blurred glass |
-| `src/tray.rs` | Tray icon, menu, settings and starting with Windows |
+| `src/tray.rs` | Tray icon, its menu and starting with Windows |
 | `src/memory.rs` | The volumes it remembers |
 | `src/main.rs` | The window |
-| `site/` | The website, one page without a build step |
+| `CHANGELOG.md` | What changed in each version. `node tools/changelog.mjs` makes the page for the website from it |
+| `site/` | The website |
 
 ## Help out
 
@@ -116,6 +140,8 @@ cargo fmt --check
 cargo clippy --all-targets -- -D warnings
 cargo test
 ```
+
+If people will notice your change, add a line under the next version in `CHANGELOG.md` and run `node tools/changelog.mjs`.
 
 For a problem with sound, say which Windows you have (`winver`) and add what `swell.exe --list | more` prints. It lists
 the names of your sound devices and programs, so read it before you post it.

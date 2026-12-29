@@ -94,7 +94,7 @@ pub fn news() -> Vec<News> {
 }
 
 pub fn page(version: Version) -> String {
-    format!("https://github.com/Redwan002117/swell/releases/tag/v{version}")
+    format!("https://swell.bohuvuj.com/changelog#v{version}")
 }
 
 /// Runs in the background and calls `tell` when there is news.

@@ -166,3 +166,40 @@ first. The install check is now before it, and asks the running copy to leave.
 leaves nothing.
 
 **Tray label, same day:** it only said "Microlab: 100%", beside EarTrumpet's "EarTrumpet: 100% - Microlab". Now "Swell: 100% - Microlab".
+
+## 2026-12-30: Swell 0.2.2, settings (first called 0.3.0, never released under that number)
+
+**Asked for:** settings of its own, and the tests on Windows 10 as well.
+
+**Done:** a settings page inside the mixer, behind the gear: start with Windows, remember volumes, updates, theme, size, colour, two
+shortcuts and hidden apps. New `src/settings.rs` and `src/ui/page.rs`; `src/main.rs`, `src/ui.rs` and `src/tray.rs` follow them. The
+tray menu lost its ticks and opens the page instead.
+
+**Checked:** fmt, clippy, 23 tests on Windows 11. On a Windows 10 laptop (build 19045): all 24 tests, and 19 checks with trial copies:
+settings kept, a shortcut taken in Windows, an app hidden, Escape, update after a click, a version that does not start taken back,
+install, update by a newer download, uninstall that leaves nothing.
+
+**Test fault, not Swell:** a first run on Windows 11 failed three steps. The repeated run, logging every step, passed them all. The
+cause of the first run was not proven; a real key press during it is possible.
+
+**Not checked:** shortcuts pressed by hand with Ctrl or Alt, a real Bluetooth headset, the dark theme on Windows 10.
+
+## 2026-12-30: Changelog
+
+**Asked for:** see how Smooth and Argus write and show their changelogs, and a changelog page on the website, in separate parts.
+
+**Seen:** Smooth keeps one `CHANGELOG.md`; the part of a version becomes its release text, and the program shows it before an update.
+Argus has one file per language, signed notes in its update window, and "What's new" once after an update.
+
+**Done:** `CHANGELOG.md` with a part for each version, `tools/changelog.mjs` makes `site/changelog/index.html` from it (New, Better,
+Fixed each in a card), linked from the bar, the version number and the footer of the front page. `tools/release.ps1` stops if the
+version has no part or the page is old, and writes the release text to `target/ship/notes.md`. "What is new" in the tray menu
+opens this page.
+
+**Checked:** fmt, clippy, 23 tests; the page at 1280, 700 and 390 pixels, no dead links, nothing wider than the screen.
+
+**To do at the release:** set the date of 0.2.2 in `CHANGELOG.md` to that day.
+
+**Smaller steps, same day:** the owner asked not to jump versions too fast but to go point by point. The unreleased 0.3.0 became
+0.2.2. README, SECURITY.md, the bug form, the pull request form and the changelog follow; the wiki pages for 0.2.2 wait in the branch
+`next` of the wiki and go live with the release.

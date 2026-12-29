@@ -6,7 +6,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Swell: a volume mixer for the Windows tray</title>
-<meta name="description" content="Set the volume of every app, see which one is making the noise and send it to another output. Free, open source, one 614 KB file.">
+<meta name="description" content="Set the volume of every app, see which one is making the noise and send it to another output. Free, open source, one 820 KB file.">
 <meta name="theme-color" content="#eaf1ff">
 <link rel="icon" href="icon.png" type="image/png">
 <link rel="canonical" href="https://swell.bohuvuj.com/">
@@ -29,6 +29,7 @@
   <a class="link" href="#does">What it does</a>
   <a class="link" href="#get">Get it</a>
   <a class="link" href="#part">Take part</a>
+  <a class="link" href="/changelog">Changelog</a>
   <a class="link" href="https://github.com/Redwan002117/swell" target="_blank" rel="noopener">GitHub</a>
   <a class="btn main" href="#get">Download</a>
 </nav></header>
@@ -46,7 +47,7 @@
     <ul class="facts" id="facts" hidden>
       <li><a href="https://github.com/Redwan002117/swell/releases" target="_blank" rel="noopener"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-4.500-4.500L12 15l4.500-4.500M5 19.500h14"/></svg><b data-n="downloads"></b> <span data-w="downloads"></span></a></li>
       <li><a href="https://github.com/Redwan002117/swell/stargazers" target="_blank" rel="noopener"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3.500 2.600 5.400 5.900.8-4.300 4.100 1 5.900-5.200-2.800-5.200 2.800 1-5.900L3.500 9.700l5.900-.8z"/></svg><b data-n="stars"></b> <span data-w="stars"></span></a></li>
-      <li><a href="https://github.com/Redwan002117/swell/releases/latest" target="_blank" rel="noopener">Version <b data-n="version"></b></a></li>
+      <li><a href="/changelog">Version <b data-n="version"></b></a></li>
     </ul>
   </div>
   <div>
@@ -88,7 +89,7 @@
 <section><div class="wrap">
   <div class="head"><h2>Small, and quiet when you don’t need it</h2><p>Written in Rust and drawn by Windows itself, with no browser inside.</p></div>
   <dl class="nums">
-    <div class="card gloss"><dt>The whole program, one file</dt><dd>614 KB</dd></div>
+    <div class="card gloss"><dt>The whole program, one file</dt><dd>820 KB</dd></div>
     <div class="card gloss"><dt>Processor use while it is closed</dt><dd>0%</dd></div>
     <div class="card gloss"><dt>Accounts, ads and trackers</dt><dd>None</dd></div>
   </dl>
@@ -102,8 +103,9 @@
     <div class="card gloss"><h3>Good to know</h3><ul>
       <li>It runs on Windows 10 and 11. The blurred glass is only in Windows 11; on Windows 10 the panel is solid.</li>
       <li>Choosing an output uses two parts of Windows that Microsoft has not documented, so an update could break it. Volumes don’t depend on them.</li>
+      <li>The gear opens the settings: light or dark, size, colour, hidden apps, and shortcuts that work in every program.</li>
       <li>Some older players change their output only after a restart.</li>
-      <li>Not there yet: screen reader support, shortcuts that work everywhere, recording apps, and more than one microphone.</li>
+      <li>Not there yet: screen reader support, recording apps, and more than one microphone.</li>
     </ul></div>
     <div class="card gloss build"><div><h3>Or build it yourself</h3><p>This takes <a href="https://rustup.rs" target="_blank" rel="noopener">Rust</a> and three lines. The program is then in <code>target\release\swell.exe</code>.</p><button class="copy" id="copy">Copy the lines</button></div><pre id="code">git clone https://github.com/Redwan002117/swell
 cd swell
@@ -132,7 +134,7 @@ cargo build --release</pre></div>
 
 <footer class="wrap"><div class="foot gloss">
   <div class="about"><a class="name" href="#top"><img src="icon.png" alt="" width="28" height="28">Swell</a><p>A volume mixer for the Windows tray, made by <a href="https://bohuvuj.com/" target="_blank" rel="noopener">Bohuvuj</a>.</p></div>
-  <nav aria-label="Swell"><h2>Swell</h2><a href="#does">What it does</a><a href="#get">Download</a><a href="https://github.com/Redwan002117/swell/releases" target="_blank" rel="noopener">All versions</a><a href="https://github.com/Redwan002117/swell/wiki" target="_blank" rel="noopener">Help</a></nav>
+  <nav aria-label="Swell"><h2>Swell</h2><a href="#does">What it does</a><a href="#get">Download</a><a href="/changelog">Changelog</a><a href="https://github.com/Redwan002117/swell/wiki" target="_blank" rel="noopener">Help</a></nav>
   <nav aria-label="Project"><h2>Project</h2><a href="https://github.com/Redwan002117/swell" target="_blank" rel="noopener">Source code</a><a href="https://github.com/Redwan002117/swell/issues/new?template=bug.yml" target="_blank" rel="noopener">Report a bug</a><a href="https://github.com/Redwan002117/swell/issues" target="_blank" rel="noopener">All reports</a><a href="https://github.com/Redwan002117/swell/blob/main/SECURITY.md" target="_blank" rel="noopener">Security</a><a href="https://github.com/Redwan002117/swell/blob/main/LICENSE" target="_blank" rel="noopener">MIT licence</a></nav>
   <nav aria-label="Contact"><h2>Contact</h2><a href="mailto:redwan@bohuvuj.com">redwan@bohuvuj.com</a><a href="https://github.com/Redwan002117" target="_blank" rel="noopener">@Redwan002117</a><a href="https://bohuvuj.com/" target="_blank" rel="noopener">bohuvuj.com</a></nav>
   <p class="end">© 2026 Redwan Rashid Rico and Bohuvuj. Windows is a trademark of Microsoft. Swell is not connected to Microsoft.</p>

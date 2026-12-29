@@ -367,9 +367,9 @@ impl Program {
     fn icon(&mut self) {
         let snap = self.shared.snap.lock().unwrap().clone();
         let text = match &snap.output {
-            Some(d) if snap.master.muted => format!("{}: muted", d.name),
-            Some(d) => format!("{}: {}%", d.name, (snap.master.volume * 100.).round()),
-            None => "No sound output".into(),
+            Some(d) if snap.master.muted => format!("Swell: muted - {}", d.name),
+            Some(d) => format!("Swell: {}% - {}", (snap.master.volume * 100.).round(), d.name),
+            None => "Swell: no sound output".into(),
         };
         let text = match update::offered() {
             Some(version) => format!("{text}\nSwell {version} is here. Right-click to update"),

@@ -164,3 +164,5 @@ first. The install check is now before it, and asks the running copy to leave.
 
 **Checked:** fmt, clippy, 19 tests, and 14 checks with trial copies and their own folders, from the first question to an uninstall that
 leaves nothing.
+
+**Tray label, same day:** it only said "Microlab: 100%", beside EarTrumpet's "EarTrumpet: 100% - Microlab". Now "Swell: 100% - Microlab".

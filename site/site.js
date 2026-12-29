@@ -88,7 +88,7 @@ const to = [0, 1, 0], names = ['Music', 'Call', 'Game'], ys = [30, 95, 160], end
 const ways = document.getElementById('ways'), pick = document.getElementById('pick');
 names.forEach((n, i) => {
   ways.insertAdjacentHTML('beforeend', `<path class="way" stroke="${cols[i]}"/>`);
-  const b = document.createElement('button'); b.textContent = n + ' in the headphones'; pick.append(b);
+  const b = document.createElement('button'); b.textContent = n; pick.append(b);
   const p = ways.lastElementChild, draw = () => { const y = ends[to[i]] + (i - 1) * 9; p.setAttribute('d', `M132 ${ys[i]} C 260 ${ys[i]}, 290 ${y}, 416 ${y}`); p.style.d = `path("${p.getAttribute('d')}")`; b.setAttribute('aria-pressed', !!to[i]) };
   b.onclick = () => { to[i] ^= 1; draw() }; draw();
 });

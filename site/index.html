@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Swell: a volume mixer for the Windows tray</title>
 <meta name="description" content="Set the volume of every app, see which one is making the noise and send it to another output. Free, open source, one 614 KB file.">
@@ -41,7 +41,7 @@
       <a class="btn main" href="#get">Get Swell</a>
       <a class="btn plain gloss" href="https://github.com/Redwan002117/swell">Read the code</a>
     </div>
-    <small class="free">Free and open source under the MIT licence.</small>
+    <small class="free">Free and open source under the MIT licence. <span class="count" hidden></span></small>
   </div>
   <div>
     <div class="fly gloss" role="group" aria-label="A copy of the mixer to try">
@@ -92,7 +92,7 @@
 <section id="get"><div class="wrap">
   <div class="head"><h2>Get Swell</h2><p>One file for Windows 10 and 11. Nothing to install, no account.</p></div>
   <div class="two">
-    <div class="card gloss"><h3>Download it</h3><p><a class="btn main" href="https://github.com/Redwan002117/swell/releases/latest/download/swell.exe">Download swell.exe</a></p><p>Put it where it can stay and start it. From then on it starts with Windows. Right-click its speaker in the tray to change that.</p><p>The file is not signed, so Windows may warn you the first time. “More info”, then “Run anyway” starts it.</p><h3>Or build it</h3><p>This takes <a href="https://rustup.rs">Rust</a> and three lines. The program is then <code>target\release\swell.exe</code>.</p><pre id="code">git clone https://github.com/Redwan002117/swell
+    <div class="card gloss"><h3>Download it</h3><p><a class="btn main" href="https://github.com/Redwan002117/swell/releases/latest/download/swell.exe">Download swell.exe</a></p><p class="count" hidden></p><p>Put it where it can stay and start it. From then on it starts with Windows. Right-click its speaker in the tray to change that.</p><p>The file is not signed, so Windows may warn you the first time. “More info”, then “Run anyway” starts it.</p><h3>Or build it</h3><p>This takes <a href="https://rustup.rs">Rust</a> and three lines. The program is then <code>target\release\swell.exe</code>.</p><pre id="code">git clone https://github.com/Redwan002117/swell
 cd swell
 cargo build --release</pre><button class="copy" id="copy">Copy the lines</button></div>
     <div class="card gloss"><h3>Good to know</h3><ul>

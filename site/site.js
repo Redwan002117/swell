@@ -88,17 +88,20 @@ const to = [0, 1, 0], names = ['Music', 'Call', 'Game'], ys = [30, 95, 160], end
 const ways = document.getElementById('ways'), pick = document.getElementById('pick');
 names.forEach((n, i) => {
   ways.insertAdjacentHTML('beforeend', `<path class="way" stroke="${cols[i]}"/>`);
-  const b = document.createElement('button'); b.textContent = n + ' in the headphones'; pick.append(b);
+  const b = document.createElement('button'); b.textContent = n; pick.append(b);
   const p = ways.lastElementChild, draw = () => { const y = ends[to[i]] + (i - 1) * 9; p.setAttribute('d', `M132 ${ys[i]} C 260 ${ys[i]}, 290 ${y}, 416 ${y}`); p.style.d = `path("${p.getAttribute('d')}")`; b.setAttribute('aria-pressed', !!to[i]) };
   b.onclick = () => { to[i] ^= 1; draw() }; draw();
 });
 document.getElementById('copy').onclick = async e => { const b = e.currentTarget; try { await navigator.clipboard.writeText(document.getElementById('code').textContent); b.textContent = 'Copied' } catch { b.textContent = 'Select the lines and press Ctrl+C' } setTimeout(() => b.textContent = 'Copy the lines', 2000) };
 
-/* How often it was downloaded. Without an answer nothing is shown. */
-fetch('api/downloads').then(answer => answer.ok ? answer.json() : {}).then(({ downloads }) => {
-  if (!downloads) return;
-  for (const el of document.querySelectorAll('.count')) {
-    el.textContent = `Downloaded ${downloads.toLocaleString('en')} ${downloads === 1 ? 'time' : 'times'}.`;
-    el.hidden = false;
+/* Downloads, stars and version. Without an answer nothing is shown. */
+fetch('api/numbers').then(answer => answer.ok ? answer.json() : {}).then(numbers => {
+  const facts = document.getElementById('facts'), word = { downloads: ['download', 'downloads'], stars: ['star', 'stars'] };
+  for (const el of facts.querySelectorAll('[data-n]')) {
+    const n = numbers[el.dataset.n];
+    if (n == null) { el.closest('li').remove(); continue }
+    el.textContent = typeof n === 'number' ? n.toLocaleString('en') : n;
   }
+  for (const el of facts.querySelectorAll('[data-w]')) el.textContent = word[el.dataset.w][+(numbers[el.dataset.w] !== 1)];
+  facts.hidden = !facts.children.length;
 }).catch(() => {});

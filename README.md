@@ -13,7 +13,7 @@
   <a href="https://github.com/Redwan002117/swell/releases"><img src="https://img.shields.io/github/downloads/Redwan002117/swell/total?label=downloads&color=2f62dd" alt="Number of downloads"></a>
 </p>
 
-Swell is a small volume mixer for the tray of Windows 10 and 11. Click the speaker and every app that makes sound is
+Swell is a small volume mixer for the tray of Windows 10 and 11. Click its icon and every app that makes sound is
 there: turn one down, mute it, or send it to another output.
 
 <img align="right" src="docs/flyout.png" width="300" alt="The mixer of Swell on Windows 11, with a row for each app">
@@ -32,22 +32,23 @@ there: turn one down, mute it, or send it to another output.
 ## Get it
 
 [Download `swell.exe`](https://github.com/Redwan002117/swell/releases/latest/download/swell.exe) and start it. There is no installer: put the file where it can stay, because from its first
-start on it also starts with Windows. Right-click its speaker in the tray to turn that off.
+start on it also starts with Windows. Right-click its icon in the tray to turn that off.
 
-The file is not signed, so Windows may warn you the first time. "More info", then "Run anyway" starts it. Its SHA-256 is in
+The file is signed by Bohuvuj, but with a certificate of our own that Windows does not know, so it may still warn you the
+first time. "More info", then "Run anyway" starts it. Its SHA-256 is in
 the notes of [the release](https://github.com/Redwan002117/swell/releases/latest). Or build it yourself, as below.
 
 ## Use it
 
 | Do this | To |
 | --- | --- |
-| Click the speaker in the tray, or start `swell.exe` again | Open the mixer. Click anywhere else to close it |
+| Click Swell in the tray, or start `swell.exe` again | Open the mixer. Click anywhere else to close it |
 | Drag or click a row, or turn the wheel over it | Set the volume |
 | Click an icon | Mute that app |
-| Middle-click the speaker in the tray | Mute everything |
+| Middle-click Swell in the tray | Mute everything |
 | Click the output at the top | Switch speakers for all apps |
 | Click the arrow on an app | Send only that app to another output. "Default" follows the rest |
-| Right-click the speaker in the tray | Choose whether Swell starts with Windows and remembers volumes, use the Windows accent colour, or quit |
+| Right-click Swell in the tray | Update it, choose whether it starts with Windows, remembers volumes and looks for updates, use the Windows accent colour, or quit |
 
 | Key | What it does |
 | --- | --- |
@@ -57,6 +58,13 @@ the notes of [the release](https://github.com/Redwan002117/swell/releases/latest
 | <kbd>O</kbd> | Show the outputs of the chosen app |
 | <kbd>Enter</kbd> <kbd>Space</kbd> | Press |
 | <kbd>Esc</kbd> | Close |
+
+The icon is a small picture of the volume: its bars grow with it, and a line through them means muted.
+
+**Updates.** Every six hours Swell asks GitHub for a newer version and tells you once if there is one. Nothing is installed
+until you click. Then it is back within a few seconds, and if the new version does not start, the old one returns by itself.
+Only files signed with our key are accepted. "Look for updates by itself" in the menu turns this off. Version 0.1.0 could not
+do this yet, so download once more if you have it.
 
 ## Build it
 

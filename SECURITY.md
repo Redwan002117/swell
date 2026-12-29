@@ -10,7 +10,10 @@ Only the newest release gets fixes.
 
 ## What Swell does and doesn't do
 
-- It never connects to the internet, and it has no updater, account or tracking.
+- It has no account and no tracking. The only thing it asks the internet for is a newer version of itself: a small file from
+  the releases on GitHub, 40 seconds after the start and then every six hours. You can turn that off in the menu.
+- It installs an update only after your click, and only if it is signed with our key. The public half is
+  `assets/update.key`; the file `swell.update` of each release holds the version, the size, the SHA-256 and the signature.
 - It runs with your normal rights. It never asks to run as administrator.
 - It writes only to the registry of your own account: `Software\Swell` for the volumes it remembers and your choices, and
   one entry in `Run` if it starts with Windows.

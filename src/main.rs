@@ -7,6 +7,7 @@ mod draw;
 mod memory;
 mod tray;
 mod ui;
+mod update;
 
 use audio::{Cmd, Shared};
 use draw::{Gfx, MARGIN};
@@ -30,6 +31,7 @@ const CLASS: PCWSTR = w!("SwellFlyout");
 const WM_SNAP: u32 = WM_APP + 1;
 const WM_TOGGLE: u32 = WM_APP + 2;
 const WM_TRAY: u32 = WM_APP + 3;
+const WM_NEWS: u32 = WM_APP + 4;
 
 struct Program {
     window: HWND,
@@ -43,11 +45,15 @@ struct Program {
     open: bool,
     closed: Instant,
     last: Instant,
+    /// When it last made sure that nothing covers it.
+    raised: Instant,
     dirty: bool,
     scale: f32,
     size: (i32, i32),
     /// Windows let us take the keyboard, so it will also tell us when we lose it.
     active: bool,
+    /// The last message next to the icon offered an update, so a click on it means yes.
+    offering: bool,
 }
 
 thread_local! {
@@ -67,6 +73,20 @@ fn with<T>(f: impl FnOnce(&mut Program) -> T) -> Option<T> {
 }
 
 fn main() -> Result<()> {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
+        ["--version"] => {
+            println!("Swell {}", env!("CARGO_PKG_VERSION"));
+            return Ok(());
+        }
+        ["--take-over", pid, version] => {
+            if let (Ok(pid), Ok(version)) = (pid.parse(), version.parse()) {
+                update::take_over(CLASS, pid, version);
+            }
+            return Ok(());
+        }
+        _ => {}
+    }
     unsafe {
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
         if std::env::args().any(|a| a == "--list") {
@@ -129,17 +149,26 @@ fn main() -> Result<()> {
             open: false,
             closed: Instant::now() - Duration::from_secs(1),
             last: Instant::now(),
+            raised: Instant::now(),
             dirty: false,
             scale: 1.,
             size: (100, 100),
             active: false,
+            offering: false,
         }));
         with(|p| {
             p.icon();
+            let news = update::begin();
             if tray::first_start() {
-                p.tray.say("Swell is here", "It starts with Windows. Right-click its speaker to change that.");
+                p.tray.say("Swell is here", "It starts with Windows. Right-click its icon to change that.");
+            } else if let Some((title, text)) = news {
+                p.tray.say(&title, text);
             }
         });
+        // Copies that are being worked on don't replace themselves.
+        if !cfg!(debug_assertions) {
+            update::watch(teller(window));
+        }
         if std::env::args().any(|a| a == "--open") {
             let _ = PostMessageW(Some(window), WM_TOGGLE, WPARAM(0), LPARAM(0));
         }
@@ -238,6 +267,10 @@ impl Program {
         if !self.active && self.open && self.clicked_outside() {
             self.hide();
         }
+        if self.open && self.raised.elapsed() > Duration::from_millis(200) {
+            self.raised = Instant::now();
+            self.stay_on_top();
+        }
         if self.shown.moving() {
             self.shown.step(dt, if self.open { 24. } else { 38. });
             if !self.view.motion {
@@ -271,6 +304,26 @@ impl Program {
         true
     }
 
+    /// Other programs can also be always on top, and the last one to say so wins. Shells that cover the whole screen do it
+    /// again and again, so this looks for a window above the flyout as long as it is open.
+    fn stay_on_top(&self) {
+        unsafe {
+            let mut mine = RECT::default();
+            let _ = GetWindowRect(self.window, &mut mine);
+            let mut above = GetWindow(self.window, GW_HWNDPREV);
+            while let Ok(other) = above {
+                let (mut theirs, mut both) = (RECT::default(), RECT::default());
+                let _ = GetWindowRect(other, &mut theirs);
+                if IsWindowVisible(other).as_bool() && IntersectRect(&mut both, &mine, &theirs).as_bool() {
+                    let still = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
+                    let _ = SetWindowPos(self.window, Some(HWND_TOP), 0, 0, 0, 0, still);
+                    return;
+                }
+                above = GetWindow(other, GW_HWNDPREV);
+            }
+        }
+    }
+
     /// Starts the drawing again after a graphics driver update or crash.
     fn recover(&mut self, result: Result<()>) {
         let Err(error) = result else { return };
@@ -299,7 +352,12 @@ impl Program {
             Some(d) => format!("{}: {}%", d.name, (snap.master.volume * 100.).round()),
             None => "No sound output".into(),
         };
-        self.tray.set(&self.gfx, ui::volume_glyph(snap.master), &text);
+        let text = match update::offered() {
+            Some(version) => format!("{text}\nSwell {version} is here. Right-click to update"),
+            None => text,
+        };
+        let heard = snap.output.is_some() && !snap.master.muted;
+        self.tray.set(&self.gfx, heard.then_some(snap.master.volume), &text);
     }
 
     fn act(&mut self, actions: Vec<Action>) {
@@ -327,6 +385,30 @@ impl Program {
     fn inside(&self, (x, y): (f32, f32)) -> bool {
         (0. ..WIDTH).contains(&x) && (0. ..self.view.height()).contains(&y)
     }
+}
+
+/// Tells the window from another thread that there is news about updates.
+fn teller(window: HWND) -> impl Fn() + Send + 'static {
+    let handle = window.0 as usize;
+    move || unsafe {
+        let _ = PostMessageW(Some(HWND(handle as _)), WM_NEWS, WPARAM(0), LPARAM(0));
+    }
+}
+
+fn hear(news: update::News) {
+    use update::News::*;
+    let offering = matches!(news, Here(_));
+    let (title, text) = match news {
+        Here(version) => (format!("Swell {version} is here"), "Click here to update. It takes a few seconds.".into()),
+        Newest => ("Swell is up to date".into(), format!("{} is the newest version.", update::Version::own())),
+        Silence => ("No answer about updates".into(), "GitHub can't be reached. Try again later.".into()),
+        Installed => return unsafe { PostQuitMessage(0) },
+        Failed(why) => ("The update did not work".into(), format!("{why} You still have the version from before.")),
+    };
+    with(|p| {
+        p.offering = offering;
+        p.tray.say(&title, &text);
+    });
 }
 
 fn open_settings(what: PCWSTR) {
@@ -379,7 +461,14 @@ extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: LPARAM) 
             });
         }
         WM_TOGGLE => toggle(window, None),
+        WM_NEWS => {
+            update::news().into_iter().for_each(hear);
+            with(|p| p.icon());
+        }
         WM_TRAY => match low {
+            tray::NIN_BALLOONUSERCLICK if with(|p| std::mem::take(&mut p.offering)) == Some(true) => {
+                update::install(teller(window));
+            }
             tray::NIN_SELECT | tray::NIN_KEYSELECT => {
                 let at = POINT { x: (w.0 & 0xFFFF) as i16 as i32, y: (w.0 >> 16 & 0xFFFF) as i16 as i32 };
                 toggle(window, (at.x != 0 || at.y != 0).then_some(at));
@@ -393,6 +482,9 @@ extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: LPARAM) 
                     tray::Pick::Remember(on) => {
                         with(|p| p.sound.send(Cmd::Remember(on)));
                     }
+                    tray::Pick::Look => update::look_now(teller(window)),
+                    tray::Pick::Update => update::install(teller(window)),
+                    tray::Pick::New(version) => open_settings(PCWSTR(HSTRING::from(update::page(version)).as_ptr())),
                     tray::Pick::Quit => unsafe { PostQuitMessage(0) },
                     tray::Pick::None => {}
                 }

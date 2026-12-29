@@ -1,6 +1,7 @@
-//! The speaker in the tray, its menu, and the few Windows settings Swell reads.
+//! The icon in the tray, its menu, and the few Windows settings Swell reads.
 
 use crate::draw::Gfx;
+use crate::update::{self, Version};
 use std::sync::OnceLock;
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Gdi::*;
@@ -12,6 +13,7 @@ use windows::core::*;
 
 pub const NIN_SELECT: u32 = WM_USER;
 pub const NIN_KEYSELECT: u32 = WM_USER + 1;
+pub const NIN_BALLOONUSERCLICK: u32 = WM_USER + 5;
 const THEME: PCWSTR = w!(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
 const RUN: PCWSTR = w!(r"Software\Microsoft\Windows\CurrentVersion\Run");
 /// Where Windows keeps which of them were turned off.
@@ -24,22 +26,25 @@ pub fn taskbar_restarted() -> u32 {
     *ID.get_or_init(|| unsafe { RegisterWindowMessageW(w!("TaskbarCreated")) })
 }
 
+/// No volume is this step.
+const NOTHING: (i32, String) = (-2, String::new());
+
 pub struct Tray {
     window: HWND,
     message: u32,
     added: bool,
     icon: HICON,
-    shown: (String, String),
+    shown: (i32, String),
 }
 
 impl Tray {
     pub fn new(window: HWND, message: u32) -> Self {
         dark_menus();
-        Self { window, message, added: false, icon: HICON::default(), shown: Default::default() }
+        Self { window, message, added: false, icon: HICON::default(), shown: NOTHING }
     }
 
     pub fn forget(&mut self) {
-        self.shown = Default::default();
+        self.shown = NOTHING;
     }
 
     pub fn add_again(&mut self) {
@@ -47,14 +52,16 @@ impl Tray {
         self.forget();
     }
 
-    pub fn set(&mut self, gfx: &Gfx, glyph: &str, text: &str) {
-        if self.shown.0 == glyph && self.shown.1 == text {
+    /// Without a volume it shows that nothing is heard.
+    pub fn set(&mut self, gfx: &Gfx, volume: Option<f32>, text: &str) {
+        let step = volume.map_or(-1, |v| (v * 100.).round() as i32);
+        if self.shown.0 == step && self.shown.1 == text {
             return;
         }
         unsafe {
-            if self.shown.0 != glyph {
+            if self.shown.0 != step {
                 let size = GetSystemMetrics(SM_CXSMICON).max(16) as u32;
-                let made = gfx.tray_picture(glyph, size, light_taskbar()).and_then(|pixels| to_icon(&pixels, size as i32));
+                let made = gfx.tray_picture(volume, size).and_then(|pixels| to_icon(&pixels, size as i32));
                 if let Ok(icon) = made {
                     let old = std::mem::replace(&mut self.icon, icon);
                     self.send(text);
@@ -65,11 +72,11 @@ impl Tray {
             }
         }
         if self.added {
-            self.shown = (glyph.into(), text.into());
+            self.shown = (step, text.into());
         }
     }
 
-    /// A short message next to the speaker.
+    /// A short message next to the icon.
     pub fn say(&self, title: &str, text: &str) {
         let mut data = self.about();
         data.uFlags = NIF_INFO;
@@ -153,6 +160,9 @@ pub enum Pick {
     Mixer,
     Sound,
     Remember(bool),
+    Look,
+    Update,
+    New(Version),
     Quit,
 }
 
@@ -161,6 +171,7 @@ pub fn menu(window: HWND) -> Pick {
         let Ok(menu) = CreatePopupMenu() else { return Pick::None };
         let tick = |on: bool| if on { MF_CHECKED } else { MF_UNCHECKED };
         let (starts, own) = (starts_with_windows(), number(MINE, w!("WindowsAccent")) == Some(1));
+        let (offer, looks) = (update::offered(), looks_for_updates());
         let _ = AppendMenuW(menu, MF_STRING, 1, w!("Open Swell"));
         let _ = AppendMenuW(menu, MF_SEPARATOR, 0, None);
         let _ = AppendMenuW(menu, MF_STRING, 2, w!("Windows volume mixer"));
@@ -169,6 +180,18 @@ pub fn menu(window: HWND) -> Pick {
         let _ = AppendMenuW(menu, MF_STRING | tick(own), 4, w!("Use the Windows accent colour"));
         let _ = AppendMenuW(menu, MF_STRING | tick(starts), 5, w!("Start with Windows"));
         let _ = AppendMenuW(menu, MF_STRING | tick(remembers()), 7, w!("Remember the volume of each app"));
+        let _ = AppendMenuW(menu, MF_SEPARATOR, 0, None);
+        match offer {
+            Some(version) => {
+                let (text, how) = if update::busy() { ("Updating to", MF_GRAYED) } else { ("Update to", MF_ENABLED) };
+                let _ = AppendMenuW(menu, MF_STRING | how, 8, &HSTRING::from(format!("{text} Swell {version}")));
+                let _ = AppendMenuW(menu, MF_STRING, 9, w!("See what is new"));
+            }
+            None => {
+                let _ = AppendMenuW(menu, MF_STRING, 10, w!("Look for updates now"));
+            }
+        }
+        let _ = AppendMenuW(menu, MF_STRING | tick(looks), 11, w!("Look for updates by itself"));
         let _ = AppendMenuW(menu, MF_SEPARATOR, 0, None);
         let _ = AppendMenuW(menu, MF_STRING, 6, w!("Quit Swell"));
         let mut at = POINT::default();
@@ -196,6 +219,13 @@ pub fn menu(window: HWND) -> Pick {
                 set_number(w!("Remember"), on as u32);
                 Pick::Remember(on)
             }
+            8 => Pick::Update,
+            9 => offer.map_or(Pick::None, Pick::New),
+            10 => Pick::Look,
+            11 => {
+                set_number(w!("Updates"), !looks as u32);
+                Pick::None
+            }
             _ => Pick::None,
         }
     }
@@ -220,12 +250,22 @@ pub fn remembers() -> bool {
     number(MINE, w!("Remember")) != Some(0)
 }
 
-pub fn light_apps() -> bool {
-    number(THEME, w!("AppsUseLightTheme")) == Some(1)
+/// On unless it was turned off in the menu.
+pub fn looks_for_updates() -> bool {
+    number(MINE, w!("Updates")) != Some(0)
 }
 
-fn light_taskbar() -> bool {
-    number(THEME, w!("SystemUsesLightTheme")) == Some(1)
+/// What is known about a version from an earlier start.
+pub fn version(name: &str) -> Option<u32> {
+    number(MINE, PCWSTR(HSTRING::from(name).as_ptr()))
+}
+
+pub fn set_version(name: &str, to: u32) {
+    set_number(PCWSTR(HSTRING::from(name).as_ptr()), to);
+}
+
+pub fn light_apps() -> bool {
+    number(THEME, w!("AppsUseLightTheme")) == Some(1)
 }
 
 pub fn see_through() -> bool {

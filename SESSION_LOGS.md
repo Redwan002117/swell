@@ -116,3 +116,7 @@ main Cloudflare account). Commits here now use the new address.
 name of this computer is inside. It is not signed, so Windows can warn about it.
 
 **Files:** `README.md`, `SECURITY.md`, `Cargo.toml`, `site/index.html`, `site/site.css`, `SESSION_LOGS.md`.
+
+**Download counts, same day:** the page asks its own `/api/downloads` (`site/api/downloads.mjs`, a Vercel function), which adds up
+GitHub's counts for `swell.exe` and is kept for an hour. The page shows nothing at zero or without an answer. The README has
+badges for version and downloads. Checked with a made-up count of 1,234 and live.

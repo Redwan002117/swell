@@ -3,6 +3,7 @@
 <p align="center">
   <a href="https://swell.bohuvuj.com/"><b>Website</b></a> &nbsp;&nbsp;
   <a href="https://github.com/Redwan002117/swell/releases/latest/download/swell.exe"><b>Download</b></a> &nbsp;&nbsp;
+  <a href="CHANGELOG.md"><b>What changed</b></a> &nbsp;&nbsp;
   <a href="#build-it"><b>Build it</b></a> &nbsp;&nbsp;
   <a href="https://github.com/Redwan002117/swell/issues"><b>Report a problem</b></a> &nbsp;&nbsp;
   <a href="LICENSE"><b>MIT licence</b></a>
@@ -65,14 +66,28 @@ the notes of [the release](https://github.com/Redwan002117/swell/releases/latest
 | <kbd>Enter</kbd> <kbd>Space</kbd> | Press |
 | <kbd>Esc</kbd> | Back, then close |
 
-In the settings you can choose two shortcuts that work in every program: one opens the mixer, one mutes everything. They need
+### Settings
+
+<img align="right" src="site/changelog/0.2.2.png" width="230" alt="The settings of Swell in the light theme">
+
+| Part | What you can choose |
+| --- | --- |
+| General | Start with Windows, remember the volume of each app, look for updates |
+| Look | Light, dark or the same as Windows; the size; the colour |
+| Shortcuts | Keys that open Swell or mute everything |
+| Apps in the list | Hide an app, or bring it back |
+
+You can choose two shortcuts that work in every program: one opens the mixer, one mutes everything. They need
 <kbd>Ctrl</kbd>, <kbd>Alt</kbd> or <kbd>Win</kbd>. Swell says so if another program already has them.
+
+<br clear="right">
 
 The icon is a small picture of the volume: its bars grow with it, and a line through them means muted.
 
 **Updates.** Every six hours Swell asks GitHub for a newer version and tells you once if there is one. Nothing is installed
 until you click. Then it is back within a few seconds, and if the new version does not start, the old one returns by itself.
-Only files signed with our key are accepted. "Look for updates by itself" in the settings turns this off. Version 0.1.0 could not
+Only files signed with our key are accepted. "Look for updates by itself" in the settings turns this off, and
+"See what is new" in the tray menu shows the [changes](https://swell.bohuvuj.com/changelog) first. Version 0.1.0 could not
 do this yet, so download once more if you have it.
 
 ## Build it
@@ -125,6 +140,8 @@ cargo fmt --check
 cargo clippy --all-targets -- -D warnings
 cargo test
 ```
+
+If people will notice your change, add a line under the next version in `CHANGELOG.md` and run `node tools/changelog.mjs`.
 
 For a problem with sound, say which Windows you have (`winver`) and add what `swell.exe --list | more` prints. It lists
 the names of your sound devices and programs, so read it before you post it.

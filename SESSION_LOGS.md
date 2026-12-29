@@ -167,7 +167,7 @@ leaves nothing.
 
 **Tray label, same day:** it only said "Microlab: 100%", beside EarTrumpet's "EarTrumpet: 100% - Microlab". Now "Swell: 100% - Microlab".
 
-## 2026-12-30: Swell 0.3.0, settings
+## 2026-12-30: Swell 0.2.2, settings (first called 0.3.0, never released under that number)
 
 **Asked for:** settings of its own, and the tests on Windows 10 as well.
 
@@ -198,4 +198,8 @@ opens this page.
 
 **Checked:** fmt, clippy, 23 tests; the page at 1280, 700 and 390 pixels, no dead links, nothing wider than the screen.
 
-**To do at the release:** set the date of 0.3.0 in `CHANGELOG.md` to that day.
+**To do at the release:** set the date of 0.2.2 in `CHANGELOG.md` to that day.
+
+**Smaller steps, same day:** the owner asked not to jump versions too fast but to go point by point. The unreleased 0.3.0 became
+0.2.2. README, SECURITY.md, the bug form, the pull request form and the changelog follow; the wiki pages for 0.2.2 wait in the branch
+`next` of the wiki and go live with the release.

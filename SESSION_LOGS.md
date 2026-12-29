@@ -103,3 +103,16 @@ connected to the repository, so a merge publishes nothing.
 **Checked live:** all files answer, headers are there, nothing from other sites, no console errors.
 
 **Files:** `site/vercel.json`, `site/index.html`, `README.md`, `.github/workflows/pages.yml` (removed), `SESSION_LOGS.md`.
+
+## 2026-12-30: Swell 0.1.0 as a download, own domain, contact address
+
+**Asked for:** release the app, connect the domain, use redwan@bohuvuj.com as the contact address.
+
+**Done:** `swell.exe` as a GitHub release, a download button on the page and in the README, the address in README, `SECURITY.md`,
+`Cargo.toml` and on the page. https://swell.bohuvuj.com/ points to the Vercel project `swell-mixer` (CNAME, DNS only, zone in the
+main Cloudflare account). Commits here now use the new address.
+
+**How the released file is built:** `cargo build --release --locked` with `--remap-path-prefix` for the user folder, so that no
+name of this computer is inside. It is not signed, so Windows can warn about it.
+
+**Files:** `README.md`, `SECURITY.md`, `Cargo.toml`, `site/index.html`, `site/site.css`, `SESSION_LOGS.md`.

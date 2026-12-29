@@ -22,6 +22,8 @@ use windows_numerics::{Matrix3x2, Vector2, Vector3};
 
 /// Room around the flyout for its shadow.
 pub const MARGIN: f32 = 28.;
+/// How long the bars of the icon are to each other. At 86% it is the picture in `assets`.
+const ICON_BARS: [f32; 3] = [1., 0.58, 0.79];
 
 /// The words, the font, the side they start from, and the size of their place.
 type Text = (String, u8, u8, u32, u32);
@@ -39,7 +41,6 @@ pub struct Gfx {
     factory: ID2D1Factory1,
     write: IDWriteFactory,
     fonts: HashMap<(u8, u8), IDWriteTextFormat>,
-    glyphs: HSTRING,
     swap: IDXGISwapChain1,
     glass: SpriteVisual,
     shape: CompositionRoundedRectangleGeometry,
@@ -127,7 +128,6 @@ impl Gfx {
                 factory,
                 write,
                 fonts,
-                glyphs,
                 swap,
                 glass,
                 shape,
@@ -226,8 +226,8 @@ impl Gfx {
         }
     }
 
-    /// A white or black speaker for the tray, as wide as Windows wants it.
-    pub fn tray_picture(&self, glyph: &str, size: u32, light: bool) -> Result<Vec<u8>> {
+    /// Swell's own icon for the tray. Its bars show the volume, and a line through it says that nothing is heard.
+    pub fn tray_picture(&self, volume: Option<f32>, size: u32) -> Result<Vec<u8>> {
         unsafe {
             let about = |options| D2D1_BITMAP_PROPERTIES1 {
                 pixelFormat: premultiplied(),
@@ -244,17 +244,6 @@ impl Gfx {
                 0,
                 &about(D2D1_BITMAP_OPTIONS_CPU_READ | D2D1_BITMAP_OPTIONS_CANNOT_DRAW),
             )?;
-            let font = self.write.CreateTextFormat(
-                &self.glyphs,
-                None,
-                DWRITE_FONT_WEIGHT_NORMAL,
-                DWRITE_FONT_STYLE_NORMAL,
-                DWRITE_FONT_STRETCH_NORMAL,
-                size as f32 * 0.96,
-                w!(""),
-            )?;
-            font.SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER)?;
-            font.SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER)?;
             let before = self.context.GetTarget()?;
             let (mut x, mut y) = (0., 0.);
             self.context.GetDpi(&mut x, &mut y);
@@ -263,10 +252,34 @@ impl Gfx {
             self.context.BeginDraw();
             self.context.SetTransform(&Matrix3x2::identity());
             self.context.Clear(Some(&D2D1_COLOR_F::default()));
-            self.ink(if light { Color(0., 0., 0., 0.9) } else { Color(1., 1., 1., 1.) });
-            let text: Vec<u16> = glyph.encode_utf16().collect();
-            let all = D2D_RECT_F { left: 0., top: 0., right: size as f32, bottom: size as f32 };
-            self.context.DrawText(&text, &font, &all, &self.brush, D2D1_DRAW_TEXT_OPTIONS_NONE, DWRITE_MEASURING_MODE_NATURAL);
+            let all = size as f32;
+            let bar = |x: f32, y: f32, w: f32, h: f32, round: f32, color| {
+                self.ink(color);
+                let rect = D2D_RECT_F { left: x, top: y, right: x + w, bottom: y + h };
+                self.context.FillRoundedRectangle(&D2D1_ROUNDED_RECT { rect, radiusX: round, radiusY: round }, &self.brush);
+            };
+            bar(0., 0., all, all, all * 0.27, Color(0.094, 0.106, 0.141, 1.));
+            // Whole pixels, or the bars blur at this size.
+            let (thick, gap, side) = ((all * 0.18).round(), (all * 0.08).round().max(1.), (all * 0.14).round());
+            let (top, wide) = (((all - thick * 3. - gap * 2.) / 2.).round(), all - side * 2.);
+            for (i, part) in ICON_BARS.into_iter().enumerate() {
+                let y = top + i as f32 * (thick + gap);
+                bar(side, y, wide, thick, thick / 2., Color(0.29, 0.31, 0.39, 1.));
+                if let Some(volume) = volume.filter(|v| *v > 0.) {
+                    let long = (wide * volume * part).max(thick);
+                    bar(side, y, long, thick, thick / 2., Color(0.50, 0.65, 1., 1.));
+                }
+            }
+            if volume.is_none() {
+                let line = |width: f32, color| {
+                    self.ink(color);
+                    let (a, b) = (all * 0.2, all * 0.8);
+                    let (from, to) = (Vector2 { x: a, y: a }, Vector2 { x: b, y: b });
+                    self.context.DrawLine(from, to, &self.brush, width, None);
+                };
+                line(all * 0.24, Color(0.094, 0.106, 0.141, 1.));
+                line(all * 0.11, Color(1., 1., 1., 1.));
+            }
             let drawn = self.context.EndDraw(None, None);
             self.context.SetTarget(&before);
             self.context.SetDpi(x, y);

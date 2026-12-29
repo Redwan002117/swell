@@ -1,0 +1,641 @@
+//! Everything that talks to Windows about sound, on one thread of its own.
+//! The window sends `Cmd`s here and reads the latest `Snap` and `Peaks`; it never waits for sound calls.
+
+use crate::apps::{self, Icon};
+use std::collections::HashMap;
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+use windows::Win32::Devices::FunctionDiscovery::{PKEY_Device_DeviceDesc, PKEY_Device_FriendlyName};
+use windows::Win32::Foundation::PROPERTYKEY;
+use windows::Win32::Media::Audio::Endpoints::*;
+use windows::Win32::Media::Audio::*;
+use windows::Win32::System::Com::*;
+use windows::Win32::System::WinRT::RoGetActivationFactory;
+use windows::core::*;
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Kind {
+    Speakers,
+    Headphones,
+    Screen,
+}
+
+#[derive(Clone, PartialEq, Debug)]
+pub struct Device {
+    pub id: String,
+    pub name: String,
+    pub kind: Kind,
+}
+
+#[derive(Clone, Copy, PartialEq, Debug, Default)]
+pub struct Level {
+    pub volume: f32,
+    pub muted: bool,
+}
+
+#[derive(Clone)]
+pub struct App {
+    pub key: String,
+    pub name: String,
+    pub icon: Option<Arc<Icon>>,
+    pub level: Level,
+    /// Makes sound right now.
+    pub playing: bool,
+    /// The output it plays on.
+    pub device: String,
+    /// The output it was told to use, or none when it follows the default.
+    pub route: Option<String>,
+    pub system: bool,
+}
+
+#[derive(Clone, Default)]
+pub struct Snap {
+    pub outputs: Vec<Device>,
+    pub output: Option<Device>,
+    pub master: Level,
+    pub mic: Option<(Device, Level)>,
+    pub apps: Vec<App>,
+}
+
+#[derive(Clone, Default)]
+pub struct Peaks {
+    pub master: f32,
+    pub apps: HashMap<String, f32>,
+}
+
+pub enum Cmd {
+    Show,
+    Hide,
+    /// Outputs or the default changed.
+    Devices,
+    /// Something else changed the main volume.
+    Changed,
+    Master(f32),
+    MuteMaster(bool),
+    MuteMic(bool),
+    App(String, f32),
+    MuteApp(String, bool),
+    Default(String),
+    Route(String, Option<String>),
+}
+
+#[derive(Clone, Default)]
+pub struct Shared {
+    pub snap: Arc<Mutex<Snap>>,
+    pub peaks: Arc<Mutex<Peaks>>,
+}
+
+/// Starts the sound thread. `changed` is called, on that thread, after each new `Snap`.
+pub fn start(changed: impl Fn() + Send + 'static) -> (Sender<Cmd>, Shared) {
+    let (tx, rx) = channel();
+    let shared = Shared::default();
+    let (back, out) = (tx.clone(), shared.clone());
+    std::thread::Builder::new()
+        .name("sound".into())
+        .spawn(move || {
+            unsafe {
+                let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+            }
+            match Worker::new(back, out, Box::new(changed)) {
+                Ok(mut worker) => worker.run(rx),
+                Err(error) => eprintln!("sound: {error}"),
+            }
+        })
+        .expect("a thread");
+    (tx, shared)
+}
+
+/// For finding problems: every sound stream as Windows reports it, one per line.
+pub fn report() -> String {
+    let mut out = String::new();
+    let written = (|| -> Result<()> {
+        unsafe {
+            let enumerator: IMMDeviceEnumerator = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)?;
+            for (device, mm) in list(&enumerator)? {
+                sessions_on(&mm, |control| {
+                    let pid = control.GetProcessId().unwrap_or(0);
+                    let peak = control.cast::<IAudioMeterInformation>()?.GetPeakValue()?;
+                    let volume = control.cast::<ISimpleAudioVolume>()?.GetMasterVolume()?;
+                    let (name, _) = apps::who(pid).look();
+                    let route = get_route(pid).unwrap_or("default".into());
+                    let state = control.GetState()?.0;
+                    out += &format!("{} | {name} ({pid}) | state {state} | volume {volume:.3} | level {peak:.4} | goes to {route}\n", device.name);
+                    Ok(())
+                })?;
+            }
+        }
+        Ok(())
+    })();
+    if let Err(error) = written {
+        out += &format!("{error}\n");
+    }
+    out
+}
+
+struct Session {
+    key: String,
+    pid: u32,
+    device: String,
+    volume: ISimpleAudioVolume,
+    meter: Option<IAudioMeterInformation>,
+    control: IAudioSessionControl2,
+}
+
+struct Worker {
+    enumerator: IMMDeviceEnumerator,
+    _watch: IMMNotificationClient,
+    tx: Sender<Cmd>,
+    shared: Shared,
+    changed: Box<dyn Fn()>,
+    outputs: Vec<(Device, IMMDevice)>,
+    main: Option<Main>,
+    mic: Option<(Device, IAudioEndpointVolume)>,
+    sessions: Vec<Session>,
+    who: HashMap<u32, apps::Who>,
+    looks: HashMap<String, (String, Option<Arc<Icon>>)>,
+    routes: HashMap<u32, Option<String>>,
+    visible: bool,
+}
+
+struct Main {
+    device: Device,
+    volume: IAudioEndpointVolume,
+    meter: IAudioMeterInformation,
+    watch: IAudioEndpointVolumeCallback,
+}
+
+impl Drop for Main {
+    fn drop(&mut self) {
+        unsafe {
+            let _ = self.volume.UnregisterControlChangeNotify(&self.watch);
+        }
+    }
+}
+
+impl Worker {
+    fn new(tx: Sender<Cmd>, shared: Shared, changed: Box<dyn Fn()>) -> Result<Self> {
+        unsafe {
+            let enumerator: IMMDeviceEnumerator = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)?;
+            let watch: IMMNotificationClient = DeviceWatch(Mutex::new(tx.clone())).into();
+            enumerator.RegisterEndpointNotificationCallback(&watch)?;
+            Ok(Self {
+                enumerator,
+                _watch: watch,
+                tx,
+                shared,
+                changed,
+                outputs: vec![],
+                main: None,
+                mic: None,
+                sessions: vec![],
+                who: HashMap::new(),
+                looks: HashMap::new(),
+                routes: HashMap::new(),
+                visible: false,
+            })
+        }
+    }
+
+    fn run(&mut self, rx: Receiver<Cmd>) {
+        self.devices();
+        self.find_sessions();
+        self.publish();
+        let mut found = Instant::now();
+        let mut read = Instant::now();
+        loop {
+            // Hidden: sleep until something happens. Open: read the levels about 90 times a second.
+            let first = if self.visible {
+                match rx.recv_timeout(Duration::from_millis(11)) {
+                    Ok(cmd) => Some(cmd),
+                    Err(RecvTimeoutError::Timeout) => None,
+                    Err(RecvTimeoutError::Disconnected) => return,
+                }
+            } else {
+                match rx.recv() {
+                    Ok(cmd) => Some(cmd),
+                    Err(_) => return,
+                }
+            };
+            let mut stale = false;
+            let mut devices = false;
+            let mut sessions = false;
+            for cmd in first.into_iter().chain(rx.try_iter()) {
+                match cmd {
+                    Cmd::Show => {
+                        self.visible = true;
+                        self.routes.clear();
+                        sessions = true;
+                    }
+                    Cmd::Hide => {
+                        self.visible = false;
+                        self.sessions.clear();
+                        *self.shared.peaks.lock().unwrap() = Peaks::default();
+                    }
+                    Cmd::Devices => devices = true,
+                    Cmd::Changed => stale = true,
+                    other => sessions |= self.act(other),
+                }
+            }
+            if devices {
+                self.devices();
+                self.routes.clear();
+                sessions = true;
+            }
+            if self.visible && (sessions || found.elapsed() > Duration::from_millis(600)) {
+                self.find_sessions();
+                found = Instant::now();
+                stale = true;
+            }
+            if self.visible {
+                self.peaks();
+                stale |= read.elapsed() > Duration::from_millis(100);
+            }
+            if stale || devices {
+                self.publish();
+                read = Instant::now();
+            }
+        }
+    }
+
+    /// Does what the window asked. True when apps must be looked up again.
+    fn act(&mut self, cmd: Cmd) -> bool {
+        let none = std::ptr::null();
+        unsafe {
+            match cmd {
+                Cmd::Master(v) => {
+                    if let Some(m) = &self.main {
+                        let _ = m.volume.SetMasterVolumeLevelScalar(v.clamp(0., 1.), none);
+                    }
+                }
+                Cmd::MuteMaster(on) => {
+                    if let Some(m) = &self.main {
+                        let _ = m.volume.SetMute(on, none);
+                    }
+                }
+                Cmd::MuteMic(on) => {
+                    if let Some((_, volume)) = &self.mic {
+                        let _ = volume.SetMute(on, none);
+                    }
+                }
+                Cmd::App(key, v) => {
+                    for s in self.sessions.iter().filter(|s| s.key == key) {
+                        let _ = s.volume.SetMasterVolume(v.clamp(0., 1.), none);
+                    }
+                }
+                Cmd::MuteApp(key, on) => {
+                    for s in self.sessions.iter().filter(|s| s.key == key) {
+                        let _ = s.volume.SetMute(on, none);
+                    }
+                }
+                Cmd::Default(id) => {
+                    if let Err(error) = set_default(&id) {
+                        eprintln!("could not switch output: {error}");
+                    }
+                    self.devices();
+                    return true;
+                }
+                Cmd::Route(key, id) => {
+                    let pids: Vec<u32> = self.sessions.iter().filter(|s| s.key == key).map(|s| s.pid).collect();
+                    for pid in pids {
+                        if let Err(error) = set_route(pid, id.as_deref()) {
+                            eprintln!("could not move the app: {error}");
+                        }
+                    }
+                    self.routes.clear();
+                    return true;
+                }
+                _ => {}
+            }
+        }
+        false
+    }
+
+    fn devices(&mut self) {
+        self.outputs = list(&self.enumerator).unwrap_or_default();
+        self.main = self.open_main().ok();
+        self.mic = unsafe {
+            self.enumerator
+                .GetDefaultAudioEndpoint(eCapture, eConsole)
+                .and_then(|d| Ok((describe(&d)?, activate(&d)?)))
+                .ok()
+        };
+    }
+
+    fn open_main(&self) -> Result<Main> {
+        unsafe {
+            let device = self.enumerator.GetDefaultAudioEndpoint(eRender, eMultimedia)?;
+            let volume: IAudioEndpointVolume = activate(&device)?;
+            let watch: IAudioEndpointVolumeCallback = VolumeWatch(Mutex::new(self.tx.clone())).into();
+            volume.RegisterControlChangeNotify(&watch)?;
+            Ok(Main { device: describe(&device)?, meter: activate(&device)?, volume, watch })
+        }
+    }
+
+    fn find_sessions(&mut self) {
+        let mut found = vec![];
+        let main = self.main.as_ref().map(|m| m.device.id.clone()).unwrap_or_default();
+        for (device, mm) in &self.outputs {
+            let _ = sessions_on(mm, |control| unsafe {
+                let system = control.IsSystemSoundsSession() == HRESULT(0);
+                // Each output has its own system sounds; one row is enough.
+                if control.GetState()? == AudioSessionStateExpired || (system && device.id != main) {
+                    return Ok(());
+                }
+                let pid = control.GetProcessId().unwrap_or(0);
+                let key = if system {
+                    apps::SYSTEM.to_string()
+                } else {
+                    let who = self.who.entry(pid).or_insert_with(|| apps::who(pid));
+                    if !who.alive() {
+                        return Ok(());
+                    }
+                    who.key()
+                };
+                found.push(Session {
+                    key,
+                    pid,
+                    device: device.id.clone(),
+                    volume: control.cast()?,
+                    meter: control.cast().ok(),
+                    control,
+                });
+                Ok(())
+            });
+        }
+        // A process number can be used again by another program, so forget the ones that are gone.
+        self.who.retain(|pid, _| found.iter().any(|s| s.pid == *pid));
+        self.sessions = found;
+    }
+
+    fn peaks(&mut self) {
+        let mut apps: HashMap<String, f32> = HashMap::new();
+        for s in &self.sessions {
+            let peak = s.meter.as_ref().and_then(|m| unsafe { m.GetPeakValue().ok() }).unwrap_or(0.);
+            let top = apps.entry(s.key.clone()).or_default();
+            *top = top.max(peak);
+        }
+        let master = self.main.as_ref().and_then(|m| unsafe { m.meter.GetPeakValue().ok() }).unwrap_or(0.);
+        *self.shared.peaks.lock().unwrap() = Peaks { master, apps };
+    }
+
+    fn publish(&mut self) {
+        let mut list: Vec<App> = vec![];
+        let ids: Vec<(u32, String)> = self.sessions.iter().map(|s| (s.pid, s.key.clone())).collect();
+        for (pid, key) in ids {
+            if !self.looks.contains_key(&key) {
+                let look = match self.who.get(&pid) {
+                    Some(who) if key != apps::SYSTEM => who.look(),
+                    _ => apps::system_look(),
+                };
+                self.looks.insert(key.clone(), look);
+            }
+            if key != apps::SYSTEM {
+                self.routes.entry(pid).or_insert_with(|| get_route(pid));
+            }
+        }
+        for s in &self.sessions {
+            let level = unsafe {
+                Level {
+                    volume: s.volume.GetMasterVolume().unwrap_or(1.),
+                    muted: s.volume.GetMute().map(|m| m.as_bool()).unwrap_or(false),
+                }
+            };
+            let playing = unsafe { s.control.GetState() }.is_ok_and(|state| state == AudioSessionStateActive);
+            // One program often has several streams: show the one that plays, or else the one it will use next.
+            let route = self.routes.get(&s.pid).cloned().flatten();
+            let next = route.as_deref().or(self.main.as_ref().map(|m| m.device.id.as_str())) == Some(&s.device);
+            if let Some(app) = list.iter_mut().find(|a| a.key == s.key) {
+                if (playing && !app.playing) || (next && playing == app.playing) {
+                    (app.level, app.playing) = (level, playing);
+                    app.device = s.device.clone();
+                    app.route = route;
+                }
+                continue;
+            }
+            let (name, icon) = self.looks[&s.key].clone();
+            list.push(App {
+                system: s.key == apps::SYSTEM,
+                key: s.key.clone(),
+                name,
+                icon,
+                level,
+                playing,
+                device: s.device.clone(),
+                route,
+            });
+        }
+        let snap = Snap {
+            outputs: self.outputs.iter().map(|(d, _)| d.clone()).collect(),
+            output: self.main.as_ref().map(|m| m.device.clone()),
+            master: self.main.as_ref().map(|m| level(&m.volume)).unwrap_or_default(),
+            mic: self.mic.as_ref().map(|(d, v)| (d.clone(), level(v))),
+            apps: list,
+        };
+        *self.shared.snap.lock().unwrap() = snap;
+        (self.changed)();
+    }
+}
+
+fn level(volume: &IAudioEndpointVolume) -> Level {
+    unsafe {
+        Level {
+            volume: volume.GetMasterVolumeLevelScalar().unwrap_or(0.),
+            muted: volume.GetMute().map(|m| m.as_bool()).unwrap_or(false),
+        }
+    }
+}
+
+fn activate<T: Interface>(device: &IMMDevice) -> Result<T> {
+    unsafe { device.Activate(CLSCTX_ALL, None) }
+}
+
+fn list(enumerator: &IMMDeviceEnumerator) -> Result<Vec<(Device, IMMDevice)>> {
+    unsafe {
+        let all = enumerator.EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE)?;
+        let mut out = vec![];
+        for i in 0..all.GetCount()? {
+            let device = all.Item(i)?;
+            if let Ok(d) = describe(&device) {
+                out.push((d, device));
+            }
+        }
+        out.sort_by_key(|(d, _)| d.name.to_lowercase());
+        Ok(out)
+    }
+}
+
+fn describe(device: &IMMDevice) -> Result<Device> {
+    unsafe {
+        let raw = device.GetId()?;
+        let id = raw.to_string().unwrap_or_default();
+        CoTaskMemFree(Some(raw.0 as _));
+        let store = device.OpenPropertyStore(STGM_READ)?;
+        let text = |key: &PROPERTYKEY| store.GetValue(key).map(|v| v.to_string()).unwrap_or_default();
+        let short = text(&PKEY_Device_DeviceDesc);
+        let name = if short.is_empty() { text(&PKEY_Device_FriendlyName) } else { short };
+        let form = store.GetValue(&PKEY_AudioEndpoint_FormFactor).ok().and_then(|v| u32::try_from(&v).ok());
+        let kind = match form {
+            Some(3 | 5) => Kind::Headphones,
+            Some(9) => Kind::Screen,
+            _ => Kind::Speakers,
+        };
+        Ok(Device { id, name, kind })
+    }
+}
+
+fn sessions_on(device: &IMMDevice, mut each: impl FnMut(IAudioSessionControl2) -> Result<()>) -> Result<()> {
+    unsafe {
+        let manager: IAudioSessionManager2 = activate(device)?;
+        let all = manager.GetSessionEnumerator()?;
+        for i in 0..all.GetCount()? {
+            if let Ok(control) = all.GetSession(i).and_then(|c| c.cast()) {
+                let _ = each(control);
+            }
+        }
+    }
+    Ok(())
+}
+
+#[implement(IMMNotificationClient)]
+struct DeviceWatch(Mutex<Sender<Cmd>>);
+
+impl DeviceWatch {
+    fn tell(&self) -> Result<()> {
+        let _ = self.0.lock().unwrap().send(Cmd::Devices);
+        Ok(())
+    }
+}
+
+impl IMMNotificationClient_Impl for DeviceWatch_Impl {
+    fn OnDeviceStateChanged(&self, _: &PCWSTR, _: DEVICE_STATE) -> Result<()> {
+        self.tell()
+    }
+    fn OnDeviceAdded(&self, _: &PCWSTR) -> Result<()> {
+        self.tell()
+    }
+    fn OnDeviceRemoved(&self, _: &PCWSTR) -> Result<()> {
+        self.tell()
+    }
+    fn OnDefaultDeviceChanged(&self, _: EDataFlow, _: ERole, _: &PCWSTR) -> Result<()> {
+        self.tell()
+    }
+    fn OnPropertyValueChanged(&self, _: &PCWSTR, _: &PROPERTYKEY) -> Result<()> {
+        Ok(())
+    }
+}
+
+#[implement(IAudioEndpointVolumeCallback)]
+struct VolumeWatch(Mutex<Sender<Cmd>>);
+
+impl IAudioEndpointVolumeCallback_Impl for VolumeWatch_Impl {
+    fn OnNotify(&self, _: *mut AUDIO_VOLUME_NOTIFICATION_DATA) -> Result<()> {
+        let _ = self.0.lock().unwrap().send(Cmd::Changed);
+        Ok(())
+    }
+}
+
+// ---- Two parts of Windows that have no public documentation. Sound settings uses them itself.
+
+#[interface("f8679f50-850a-41cf-9c72-430f290290c8")]
+unsafe trait IPolicyConfig: IUnknown {
+    fn a(&self) -> HRESULT;
+    fn b(&self) -> HRESULT;
+    fn c(&self) -> HRESULT;
+    fn d(&self) -> HRESULT;
+    fn e(&self) -> HRESULT;
+    fn f(&self) -> HRESULT;
+    fn g(&self) -> HRESULT;
+    fn h(&self) -> HRESULT;
+    fn i(&self) -> HRESULT;
+    fn j(&self) -> HRESULT;
+    fn set_default(&self, id: PCWSTR, role: ERole) -> HRESULT;
+}
+
+/// Makes an output the default, for everything but calls.
+fn set_default(id: &str) -> Result<()> {
+    const CLIENT: GUID = GUID::from_u128(0x870af99c_171d_4f9e_af0d_e63df40c2bc9);
+    unsafe {
+        let policy: IPolicyConfig = CoCreateInstance(&CLIENT, None, CLSCTX_ALL)?;
+        let id = HSTRING::from(id);
+        policy.set_default(PCWSTR(id.as_ptr()), eConsole).ok()?;
+        policy.set_default(PCWSTR(id.as_ptr()), eMultimedia).ok()
+    }
+}
+
+/// Windows 10 21H2 and later. The first 3 belong to every WinRT interface, the next 19 are not used.
+#[interface("ab3d4648-e242-459f-b02f-541c70306324")]
+unsafe trait IAudioPolicyConfigFactory: IUnknown {
+    fn i1(&self) -> HRESULT;
+    fn i2(&self) -> HRESULT;
+    fn i3(&self) -> HRESULT;
+    fn n1(&self) -> HRESULT;
+    fn n2(&self) -> HRESULT;
+    fn n3(&self) -> HRESULT;
+    fn n4(&self) -> HRESULT;
+    fn n5(&self) -> HRESULT;
+    fn n6(&self) -> HRESULT;
+    fn n7(&self) -> HRESULT;
+    fn n8(&self) -> HRESULT;
+    fn n9(&self) -> HRESULT;
+    fn n10(&self) -> HRESULT;
+    fn n11(&self) -> HRESULT;
+    fn n12(&self) -> HRESULT;
+    fn n13(&self) -> HRESULT;
+    fn n14(&self) -> HRESULT;
+    fn n15(&self) -> HRESULT;
+    fn n16(&self) -> HRESULT;
+    fn n17(&self) -> HRESULT;
+    fn n18(&self) -> HRESULT;
+    fn n19(&self) -> HRESULT;
+    fn set_route(&self, pid: u32, flow: EDataFlow, role: ERole, id: *mut core::ffi::c_void) -> HRESULT;
+    fn get_route(&self, pid: u32, flow: EDataFlow, role: ERole, id: *mut *mut core::ffi::c_void) -> HRESULT;
+}
+
+const ROUTE_START: &str = r"\\?\SWD#MMDEVAPI#";
+const ROUTE_END: &str = "#{e6327cad-dcec-4949-ae8a-991e976a79d2}";
+
+fn wrap(id: &str) -> String {
+    format!("{ROUTE_START}{id}{ROUTE_END}")
+}
+
+fn unwrap(route: &str) -> Option<String> {
+    let id = route.strip_prefix(ROUTE_START).unwrap_or(route);
+    let id = id.strip_suffix(ROUTE_END).unwrap_or(id);
+    (!id.is_empty()).then(|| id.to_string())
+}
+
+fn router() -> Result<IAudioPolicyConfigFactory> {
+    unsafe { RoGetActivationFactory(&HSTRING::from("Windows.Media.Internal.AudioPolicyConfig")) }
+}
+
+fn set_route(pid: u32, id: Option<&str>) -> Result<()> {
+    let route = id.map(|id| HSTRING::from(wrap(id))).unwrap_or_default();
+    let raw = unsafe { std::mem::transmute_copy::<HSTRING, *mut core::ffi::c_void>(&route) };
+    let router = router()?;
+    unsafe {
+        router.set_route(pid, eRender, eMultimedia, raw).ok()?;
+        router.set_route(pid, eRender, eConsole, raw).ok()
+    }
+}
+
+fn get_route(pid: u32) -> Option<String> {
+    let mut raw = std::ptr::null_mut();
+    unsafe {
+        router().ok()?.get_route(pid, eRender, eMultimedia, &mut raw).ok().ok()?;
+        let route: HSTRING = std::mem::transmute(raw);
+        unwrap(&route.to_string_lossy())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_route_keeps_the_output_id() {
+        let id = "{0.0.0.00000000}.{abc}";
+        assert_eq!(unwrap(&wrap(id)).as_deref(), Some(id));
+        assert_eq!(unwrap(""), None);
+    }
+}

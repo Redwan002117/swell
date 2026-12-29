@@ -1,0 +1,438 @@
+//! Drawing straight on the graphics chip: Direct2D for the content, the Windows compositor for the
+//! blurred glass behind it and for the open and close movement.
+
+use crate::audio::App;
+use crate::ui::{Align, Color, Font, Painter, RADIUS, Rect, Theme};
+use std::collections::HashMap;
+use windows::System::DispatcherQueueController;
+use windows::UI::Composition::Desktop::DesktopWindowTarget;
+use windows::UI::Composition::{Compositor, ContainerVisual, RectangleClip, SpriteVisual};
+use windows::Win32::Foundation::*;
+use windows::Win32::Graphics::Direct2D::Common::*;
+use windows::Win32::Graphics::Direct2D::*;
+use windows::Win32::Graphics::Direct3D::*;
+use windows::Win32::Graphics::Direct3D11::*;
+use windows::Win32::Graphics::DirectWrite::*;
+use windows::Win32::Graphics::Dxgi::Common::*;
+use windows::Win32::Graphics::Dxgi::*;
+use windows::Win32::System::WinRT::Composition::*;
+use windows::Win32::System::WinRT::*;
+use windows::core::*;
+use windows_numerics::{Matrix3x2, Vector2, Vector3};
+
+/// Room around the flyout for its shadow.
+pub const MARGIN: f32 = 28.;
+
+pub struct Gfx {
+    // Dropped from top to bottom: the queue must outlive the compositor's objects.
+    icons: HashMap<String, (usize, ID2D1Bitmap1)>,
+    clips: Vec<bool>,
+    brush: ID2D1SolidColorBrush,
+    context: ID2D1DeviceContext,
+    factory: ID2D1Factory1,
+    write: IDWriteFactory,
+    fonts: HashMap<(u8, u8), IDWriteTextFormat>,
+    glyphs: HSTRING,
+    swap: IDXGISwapChain1,
+    glass: SpriteVisual,
+    shape: RectangleClip,
+    root: ContainerVisual,
+    _content: SpriteVisual,
+    _target: DesktopWindowTarget,
+    _compositor: Compositor,
+    _queue: Option<DispatcherQueueController>,
+    scale: f32,
+    /// Size of the drawing in real pixels.
+    size: (u32, u32),
+}
+
+impl Gfx {
+    /// `queue` comes from an earlier `Gfx` when the graphics driver had to be restarted.
+    pub fn new(window: HWND, size: (u32, u32), scale: f32, queue: Option<DispatcherQueueController>) -> Result<Self> {
+        unsafe {
+            let queue = match queue {
+                Some(queue) => queue,
+                None => CreateDispatcherQueueController(DispatcherQueueOptions {
+                    dwSize: size_of::<DispatcherQueueOptions>() as u32,
+                    threadType: DQTYPE_THREAD_CURRENT,
+                    apartmentType: DQTAT_COM_STA,
+                })?,
+            };
+            let device = device()?;
+            let dxgi: IDXGIDevice = device.cast()?;
+            let factory: ID2D1Factory1 = D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, None)?;
+            let context = factory.CreateDevice(&dxgi)?.CreateDeviceContext(D2D1_DEVICE_CONTEXT_OPTIONS_NONE)?;
+            context.SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
+            let brush = context.CreateSolidColorBrush(&D2D1_COLOR_F::default(), None)?;
+
+            let makers: IDXGIFactory2 = dxgi.GetAdapter()?.GetParent()?;
+            let swap = makers.CreateSwapChainForComposition(
+                &device,
+                &DXGI_SWAP_CHAIN_DESC1 {
+                    Width: size.0,
+                    Height: size.1,
+                    Format: DXGI_FORMAT_B8G8R8A8_UNORM,
+                    SampleDesc: DXGI_SAMPLE_DESC { Count: 1, Quality: 0 },
+                    BufferUsage: DXGI_USAGE_RENDER_TARGET_OUTPUT,
+                    BufferCount: 2,
+                    SwapEffect: DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL,
+                    AlphaMode: DXGI_ALPHA_MODE_PREMULTIPLIED,
+                    ..Default::default()
+                },
+                None,
+            )?;
+
+            let compositor = Compositor::new()?;
+            let target = compositor.cast::<ICompositorDesktopInterop>()?.CreateDesktopWindowTarget(window, true)?;
+            let root = compositor.CreateContainerVisual()?;
+            target.SetRoot(&root)?;
+            let glass = compositor.CreateSpriteVisual()?;
+            glass.SetBrush(&compositor.CreateHostBackdropBrush()?)?;
+            let shape = compositor.CreateRectangleClip()?;
+            glass.SetClip(&shape)?;
+            let content = compositor.CreateSpriteVisual()?;
+            let surface = compositor.cast::<ICompositorInterop>()?.CreateCompositionSurfaceForSwapChain(&swap)?;
+            content.SetBrush(&compositor.CreateSurfaceBrushWithSurface(&surface)?)?;
+            content.SetRelativeSizeAdjustment(Vector2 { x: 1., y: 1. })?;
+            root.Children()?.InsertAtBottom(&glass)?;
+            root.Children()?.InsertAtTop(&content)?;
+
+            let write: IDWriteFactory = DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED)?;
+            let glyphs = pick(&write, &["Segoe Fluent Icons", "Segoe MDL2 Assets"])?;
+            let words = pick(&write, &["Segoe UI Variable Text", "Segoe UI"])?;
+            let mut fonts = HashMap::new();
+            for font in [Font::Title, Font::Body, Font::Small, Font::Glyph, Font::GlyphSmall] {
+                for align in [Align::Left, Align::Center, Align::Right] {
+                    fonts.insert((font as u8, align as u8), format(&write, font, align, &words, &glyphs)?);
+                }
+            }
+            let mut me = Self {
+                icons: HashMap::new(),
+                clips: vec![],
+                brush,
+                context,
+                factory,
+                write,
+                fonts,
+                glyphs,
+                swap,
+                glass,
+                shape,
+                root,
+                _content: content,
+                _target: target,
+                _compositor: compositor,
+                _queue: Some(queue),
+                scale,
+                size,
+            };
+            me.fit(size, scale)?;
+            Ok(me)
+        }
+    }
+
+    pub fn take_queue(&mut self) -> Option<DispatcherQueueController> {
+        self._queue.take()
+    }
+
+    /// Another screen can have another scale.
+    pub fn fit(&mut self, size: (u32, u32), scale: f32) -> Result<()> {
+        unsafe {
+            self.context.SetTarget(None);
+            if size != self.size {
+                self.swap.ResizeBuffers(0, size.0, size.1, DXGI_FORMAT_UNKNOWN, DXGI_SWAP_CHAIN_FLAG(0))?;
+            }
+            (self.size, self.scale) = (size, scale);
+            let dpi = 96. * scale;
+            let back: IDXGISurface = self.swap.GetBuffer(0)?;
+            let bitmap = self.context.CreateBitmapFromDxgiSurface(
+                &back,
+                Some(&D2D1_BITMAP_PROPERTIES1 {
+                    pixelFormat: premultiplied(),
+                    dpiX: dpi,
+                    dpiY: dpi,
+                    bitmapOptions: D2D1_BITMAP_OPTIONS_TARGET | D2D1_BITMAP_OPTIONS_CANNOT_DRAW,
+                    ..Default::default()
+                }),
+            )?;
+            self.context.SetTarget(&bitmap);
+            self.context.SetDpi(dpi, dpi);
+        }
+        self.root.SetSize(Vector2 { x: size.0 as f32, y: size.1 as f32 })
+    }
+
+    /// `shown` goes from 0 (gone) to 1 (open).
+    pub fn pose(&self, shown: f32) -> Result<()> {
+        let (w, h) = (self.size.0 as f32, self.size.1 as f32);
+        let small = 0.96 + 0.04 * shown;
+        self.root.SetOpacity(shown.clamp(0., 1.))?;
+        self.root.SetCenterPoint(Vector3 { x: w / 2., y: h - MARGIN * self.scale, z: 0. })?;
+        self.root.SetScale(Vector3 { x: small, y: small, z: 1. })?;
+        self.root.SetOffset(Vector3 { x: 0., y: (1. - shown) * 14. * self.scale, z: 0. })
+    }
+
+    /// Draws one picture. `panel` is the flyout inside the window.
+    pub fn paint(&mut self, panel: Rect, theme: &Theme, content: impl FnOnce(&mut Self)) -> Result<()> {
+        let s = self.scale;
+        self.glass.SetOffset(Vector3 { x: panel.x * s, y: panel.y * s, z: 0. })?;
+        self.glass.SetSize(Vector2 { x: panel.w * s, y: panel.h * s })?;
+        let corner = Vector2 { x: RADIUS * s, y: RADIUS * s };
+        self.shape.SetRight(panel.w * s)?;
+        self.shape.SetBottom(panel.h * s)?;
+        self.shape.SetTopLeftRadius(corner)?;
+        self.shape.SetTopRightRadius(corner)?;
+        self.shape.SetBottomLeftRadius(corner)?;
+        self.shape.SetBottomRightRadius(corner)?;
+        unsafe {
+            self.context.BeginDraw();
+            self.context.SetTransform(&Matrix3x2::identity());
+            self.context.Clear(Some(&D2D1_COLOR_F::default()));
+            self.context.SetTransform(&Matrix3x2::translation(panel.x, panel.y));
+            let whole = Rect { x: 0., y: 0., ..panel };
+            // The shadow: thin rings that fade out, a little lower than the flyout.
+            for i in 0..22 {
+                let far = i as f32 + 0.5;
+                let left = 1. - far / 22.;
+                let ring = Rect { x: -far, y: -far + 3., w: whole.w + far * 2., h: whole.h + far * 2. };
+                if ring.y + ring.h < whole.h + MARGIN {
+                    self.stroke(ring, RADIUS + far, 1.1, Color(0., 0., 0., 0.22 * left * left * left));
+                }
+            }
+            self.fill(whole, RADIUS, theme.glass);
+            content(self);
+            let line = 1. / s;
+            let edge = Rect { x: line / 2., y: line / 2., w: whole.w - line, h: whole.h - line };
+            self.stroke(edge, RADIUS - line / 2., line, theme.edge);
+            self.context.EndDraw(None, None)?;
+            self.swap.Present(1, DXGI_PRESENT(0)).ok()
+        }
+    }
+
+    /// A white or black speaker for the tray, as wide as Windows wants it.
+    pub fn tray_picture(&self, glyph: &str, size: u32, light: bool) -> Result<Vec<u8>> {
+        unsafe {
+            let about = |options| D2D1_BITMAP_PROPERTIES1 {
+                pixelFormat: premultiplied(),
+                dpiX: 96.,
+                dpiY: 96.,
+                bitmapOptions: options,
+                ..Default::default()
+            };
+            let square = D2D_SIZE_U { width: size, height: size };
+            let canvas = self.context.CreateBitmap(square, None, 0, &about(D2D1_BITMAP_OPTIONS_TARGET))?;
+            let copy = self.context.CreateBitmap(
+                square,
+                None,
+                0,
+                &about(D2D1_BITMAP_OPTIONS_CPU_READ | D2D1_BITMAP_OPTIONS_CANNOT_DRAW),
+            )?;
+            let font = self.write.CreateTextFormat(
+                &self.glyphs,
+                None,
+                DWRITE_FONT_WEIGHT_NORMAL,
+                DWRITE_FONT_STYLE_NORMAL,
+                DWRITE_FONT_STRETCH_NORMAL,
+                size as f32 * 0.96,
+                w!(""),
+            )?;
+            font.SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER)?;
+            font.SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER)?;
+            let before = self.context.GetTarget()?;
+            let (mut x, mut y) = (0., 0.);
+            self.context.GetDpi(&mut x, &mut y);
+            self.context.SetTarget(&canvas);
+            self.context.SetDpi(96., 96.);
+            self.context.BeginDraw();
+            self.context.SetTransform(&Matrix3x2::identity());
+            self.context.Clear(Some(&D2D1_COLOR_F::default()));
+            self.ink(if light { Color(0., 0., 0., 0.9) } else { Color(1., 1., 1., 1.) });
+            let text: Vec<u16> = glyph.encode_utf16().collect();
+            let all = D2D_RECT_F { left: 0., top: 0., right: size as f32, bottom: size as f32 };
+            self.context.DrawText(&text, &font, &all, &self.brush, D2D1_DRAW_TEXT_OPTIONS_NONE, DWRITE_MEASURING_MODE_NATURAL);
+            let drawn = self.context.EndDraw(None, None);
+            self.context.SetTarget(&before);
+            self.context.SetDpi(x, y);
+            drawn?;
+            copy.CopyFromBitmap(None, &canvas, None)?;
+            let map = copy.Map(D2D1_MAP_OPTIONS_READ)?;
+            let line = size as usize * 4;
+            let mut pixels = Vec::with_capacity(line * size as usize);
+            for row in 0..size as usize {
+                pixels.extend_from_slice(std::slice::from_raw_parts(map.bits.add(row * map.pitch as usize), line));
+            }
+            copy.Unmap()?;
+            Ok(pixels)
+        }
+    }
+
+    fn ink(&self, c: Color) {
+        unsafe { self.brush.SetColor(&D2D1_COLOR_F { r: c.0, g: c.1, b: c.2, a: c.3 }) }
+    }
+}
+
+impl Painter for Gfx {
+    fn fill(&mut self, r: Rect, radius: f32, color: Color) {
+        if color.3 > 0.002 && r.w > 0. && r.h > 0. {
+            self.ink(color);
+            unsafe { self.context.FillRoundedRectangle(&round(r, radius), &self.brush) }
+        }
+    }
+
+    fn stroke(&mut self, r: Rect, radius: f32, width: f32, color: Color) {
+        self.ink(color);
+        unsafe { self.context.DrawRoundedRectangle(&round(r, radius), &self.brush, width, None) }
+    }
+
+    fn text(&mut self, text: &str, font: Font, align: Align, r: Rect, color: Color) {
+        if color.3 < 0.01 || r.w <= 0. {
+            return;
+        }
+        self.ink(color);
+        let text: Vec<u16> = text.encode_utf16().collect();
+        let format = &self.fonts[&(font as u8, align as u8)];
+        unsafe {
+            self.context.DrawText(
+                &text,
+                format,
+                &sides(r),
+                &self.brush,
+                D2D1_DRAW_TEXT_OPTIONS_CLIP | D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT,
+                DWRITE_MEASURING_MODE_NATURAL,
+            );
+        }
+    }
+
+    fn icon(&mut self, app: &App, r: Rect, alpha: f32) {
+        let Some(icon) = &app.icon else { return };
+        let same = std::sync::Arc::as_ptr(icon) as usize;
+        if self.icons.get(&app.key).is_none_or(|(of, _)| *of != same) {
+            let made = unsafe {
+                self.context.CreateBitmap(
+                    D2D_SIZE_U { width: icon.width, height: icon.height },
+                    Some(icon.pixels.as_ptr() as _),
+                    icon.width * 4,
+                    &D2D1_BITMAP_PROPERTIES1 { pixelFormat: premultiplied(), dpiX: 96., dpiY: 96., ..Default::default() },
+                )
+            };
+            let Ok(bitmap) = made else { return };
+            self.icons.insert(app.key.clone(), (same, bitmap));
+        }
+        let bitmap = &self.icons[&app.key].1;
+        unsafe {
+            self.context.DrawBitmap(bitmap, Some(&sides(r)), alpha, D2D1_INTERPOLATION_MODE_HIGH_QUALITY_CUBIC, None, None);
+        }
+    }
+
+    fn clip(&mut self, r: Rect, radius: f32) {
+        unsafe {
+            let shape = (radius > 0.).then(|| self.factory.CreateRoundedRectangleGeometry(&round(r, radius)).ok()).flatten();
+            self.clips.push(shape.is_some());
+            match shape {
+                Some(shape) => {
+                    let mut layer = D2D1_LAYER_PARAMETERS1 {
+                        contentBounds: sides(r),
+                        geometricMask: std::mem::ManuallyDrop::new(shape.cast().ok()),
+                        maskAntialiasMode: D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
+                        maskTransform: Matrix3x2::identity(),
+                        opacity: 1.,
+                        ..Default::default()
+                    };
+                    self.context.PushLayer(&layer, None);
+                    std::mem::ManuallyDrop::drop(&mut layer.geometricMask);
+                }
+                None => self.context.PushAxisAlignedClip(&sides(r), D2D1_ANTIALIAS_MODE_PER_PRIMITIVE),
+            }
+        }
+    }
+
+    fn unclip(&mut self) {
+        unsafe {
+            match self.clips.pop() {
+                Some(true) => self.context.PopLayer(),
+                Some(false) => self.context.PopAxisAlignedClip(),
+                None => {}
+            }
+        }
+    }
+}
+
+fn device() -> Result<ID3D11Device> {
+    let mut last = Error::from(E_FAIL);
+    // Without a working graphics driver, Windows can still draw with the processor.
+    for kind in [D3D_DRIVER_TYPE_HARDWARE, D3D_DRIVER_TYPE_WARP] {
+        let mut device = None;
+        let made = unsafe {
+            D3D11CreateDevice(
+                None,
+                kind,
+                HMODULE::default(),
+                D3D11_CREATE_DEVICE_BGRA_SUPPORT,
+                None,
+                D3D11_SDK_VERSION,
+                Some(&mut device),
+                None,
+                None,
+            )
+        };
+        match (made, device) {
+            (Ok(()), Some(device)) => return Ok(device),
+            (Err(error), _) => last = error,
+            _ => {}
+        }
+    }
+    Err(last)
+}
+
+fn premultiplied() -> D2D1_PIXEL_FORMAT {
+    D2D1_PIXEL_FORMAT { format: DXGI_FORMAT_B8G8R8A8_UNORM, alphaMode: D2D1_ALPHA_MODE_PREMULTIPLIED }
+}
+
+fn sides(r: Rect) -> D2D_RECT_F {
+    D2D_RECT_F { left: r.x, top: r.y, right: r.x + r.w, bottom: r.y + r.h }
+}
+
+fn round(r: Rect, radius: f32) -> D2D1_ROUNDED_RECT {
+    let radius = radius.min(r.w / 2.).min(r.h / 2.);
+    D2D1_ROUNDED_RECT { rect: sides(r), radiusX: radius, radiusY: radius }
+}
+
+/// The first of these fonts that this Windows has.
+fn pick(write: &IDWriteFactory, names: &[&str]) -> Result<HSTRING> {
+    unsafe {
+        let mut all = None;
+        write.GetSystemFontCollection(&mut all, false)?;
+        let all = all.ok_or(E_FAIL)?;
+        for name in names {
+            let (mut index, mut has) = (0, BOOL(0));
+            all.FindFamilyName(&HSTRING::from(*name), &mut index, &mut has)?;
+            if has.as_bool() {
+                return Ok(HSTRING::from(*name));
+            }
+        }
+    }
+    Ok(HSTRING::from(names[names.len() - 1]))
+}
+
+fn format(write: &IDWriteFactory, font: Font, align: Align, words: &HSTRING, glyphs: &HSTRING) -> Result<IDWriteTextFormat> {
+    let (family, weight, size) = match font {
+        Font::Title => (words, DWRITE_FONT_WEIGHT_SEMI_BOLD, 13.),
+        Font::Body => (words, DWRITE_FONT_WEIGHT_SEMI_BOLD, 13.),
+        Font::Small => (words, DWRITE_FONT_WEIGHT_NORMAL, 12.),
+        Font::Glyph => (glyphs, DWRITE_FONT_WEIGHT_NORMAL, 17.),
+        Font::GlyphSmall => (glyphs, DWRITE_FONT_WEIGHT_NORMAL, 12.),
+    };
+    unsafe {
+        let format =
+            write.CreateTextFormat(family, None, weight, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, size, w!(""))?;
+        format.SetTextAlignment(match align {
+            Align::Left => DWRITE_TEXT_ALIGNMENT_LEADING,
+            Align::Center => DWRITE_TEXT_ALIGNMENT_CENTER,
+            Align::Right => DWRITE_TEXT_ALIGNMENT_TRAILING,
+        })?;
+        format.SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER)?;
+        format.SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP)?;
+        let dots = write.CreateEllipsisTrimmingSign(&format)?;
+        format.SetTrimming(&DWRITE_TRIMMING { granularity: DWRITE_TRIMMING_GRANULARITY_CHARACTER, ..Default::default() }, &dots)?;
+        Ok(format)
+    }
+}

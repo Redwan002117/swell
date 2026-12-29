@@ -1,0 +1,244 @@
+//! The speaker in the tray, its menu, and the few Windows settings Swell reads.
+
+use crate::draw::Gfx;
+use std::sync::OnceLock;
+use windows::Win32::Foundation::*;
+use windows::Win32::Graphics::Gdi::*;
+use windows::Win32::System::LibraryLoader::*;
+use windows::Win32::System::Registry::*;
+use windows::Win32::UI::Shell::*;
+use windows::Win32::UI::WindowsAndMessaging::*;
+use windows::core::*;
+
+pub const NIN_SELECT: u32 = WM_USER;
+pub const NIN_KEYSELECT: u32 = WM_USER + 1;
+const THEME: PCWSTR = w!(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
+const RUN: PCWSTR = w!(r"Software\Microsoft\Windows\CurrentVersion\Run");
+const MINE: PCWSTR = w!(r"Software\Swell");
+
+/// Windows sends this when the taskbar starts again, and then every icon must be added again.
+pub fn taskbar_restarted() -> u32 {
+    static ID: OnceLock<u32> = OnceLock::new();
+    *ID.get_or_init(|| unsafe { RegisterWindowMessageW(w!("TaskbarCreated")) })
+}
+
+pub struct Tray {
+    window: HWND,
+    message: u32,
+    added: bool,
+    icon: HICON,
+    shown: (String, String),
+}
+
+impl Tray {
+    pub fn new(window: HWND, message: u32) -> Self {
+        dark_menus();
+        Self { window, message, added: false, icon: HICON::default(), shown: Default::default() }
+    }
+
+    pub fn forget(&mut self) {
+        self.shown = Default::default();
+    }
+
+    pub fn add_again(&mut self) {
+        self.added = false;
+        self.forget();
+    }
+
+    pub fn set(&mut self, gfx: &Gfx, glyph: &str, text: &str) {
+        if self.shown.0 == glyph && self.shown.1 == text {
+            return;
+        }
+        unsafe {
+            if self.shown.0 != glyph {
+                let size = GetSystemMetrics(SM_CXSMICON).max(16) as u32;
+                let made = gfx.tray_picture(glyph, size, light_taskbar()).and_then(|pixels| to_icon(&pixels, size as i32));
+                if let Ok(icon) = made {
+                    let old = std::mem::replace(&mut self.icon, icon);
+                    self.send(text);
+                    let _ = DestroyIcon(old);
+                }
+            } else {
+                self.send(text);
+            }
+        }
+        if self.added {
+            self.shown = (glyph.into(), text.into());
+        }
+    }
+
+    fn about(&self) -> NOTIFYICONDATAW {
+        NOTIFYICONDATAW {
+            cbSize: size_of::<NOTIFYICONDATAW>() as u32,
+            hWnd: self.window,
+            uID: 1,
+            uFlags: NIF_ICON | NIF_MESSAGE | NIF_TIP | NIF_SHOWTIP,
+            uCallbackMessage: self.message,
+            hIcon: self.icon,
+            ..Default::default()
+        }
+    }
+
+    unsafe fn send(&mut self, text: &str) {
+        let mut data = self.about();
+        for (to, from) in data.szTip.iter_mut().take(127).zip(text.encode_utf16()) {
+            *to = from;
+        }
+        unsafe {
+            if self.added && Shell_NotifyIconW(NIM_MODIFY, &data).as_bool() {
+                return;
+            }
+            self.added = Shell_NotifyIconW(NIM_ADD, &data).as_bool();
+            data.Anonymous.uVersion = NOTIFYICON_VERSION_4;
+            let _ = Shell_NotifyIconW(NIM_SETVERSION, &data);
+        }
+    }
+}
+
+impl Drop for Tray {
+    fn drop(&mut self) {
+        unsafe {
+            let _ = Shell_NotifyIconW(NIM_DELETE, &self.about());
+            let _ = DestroyIcon(self.icon);
+        }
+    }
+}
+
+unsafe fn to_icon(pixels: &[u8], size: i32) -> Result<HICON> {
+    unsafe {
+        let info = BITMAPINFO {
+            bmiHeader: BITMAPINFOHEADER {
+                biSize: size_of::<BITMAPINFOHEADER>() as u32,
+                biWidth: size,
+                biHeight: -size,
+                biPlanes: 1,
+                biBitCount: 32,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let mut bits = std::ptr::null_mut();
+        let color = CreateDIBSection(None, &info, DIB_RGB_COLORS, &mut bits, None, 0)?;
+        std::ptr::copy_nonoverlapping(pixels.as_ptr(), bits as *mut u8, pixels.len());
+        let mask = CreateBitmap(size, size, 1, 1, None);
+        let icon = CreateIconIndirect(&ICONINFO { fIcon: true.into(), hbmMask: mask, hbmColor: color, ..Default::default() });
+        let _ = DeleteObject(color.into());
+        let _ = DeleteObject(mask.into());
+        icon
+    }
+}
+
+#[derive(Clone, Copy, PartialEq)]
+pub enum Pick {
+    None,
+    Open,
+    Mixer,
+    Sound,
+    Quit,
+}
+
+pub fn menu(window: HWND) -> Pick {
+    unsafe {
+        let Ok(menu) = CreatePopupMenu() else { return Pick::None };
+        let tick = |on: bool| if on { MF_CHECKED } else { MF_UNCHECKED };
+        let (starts, own) = (starts_with_windows(), number(MINE, w!("WindowsAccent")) == Some(1));
+        let _ = AppendMenuW(menu, MF_STRING, 1, w!("Open Swell"));
+        let _ = AppendMenuW(menu, MF_SEPARATOR, 0, None);
+        let _ = AppendMenuW(menu, MF_STRING, 2, w!("Windows volume mixer"));
+        let _ = AppendMenuW(menu, MF_STRING, 3, w!("Windows sound settings"));
+        let _ = AppendMenuW(menu, MF_SEPARATOR, 0, None);
+        let _ = AppendMenuW(menu, MF_STRING | tick(own), 4, w!("Use the Windows accent colour"));
+        let _ = AppendMenuW(menu, MF_STRING | tick(starts), 5, w!("Start with Windows"));
+        let _ = AppendMenuW(menu, MF_SEPARATOR, 0, None);
+        let _ = AppendMenuW(menu, MF_STRING, 6, w!("Quit Swell"));
+        let mut at = POINT::default();
+        let _ = GetCursorPos(&mut at);
+        // Without this the menu stays open when you click elsewhere.
+        let _ = SetForegroundWindow(window);
+        let picked = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_BOTTOMALIGN | TPM_RIGHTBUTTON, at.x, at.y, None, window, None);
+        let _ = PostMessageW(Some(window), WM_NULL, WPARAM(0), LPARAM(0));
+        let _ = DestroyMenu(menu);
+        match picked.0 {
+            1 => Pick::Open,
+            2 => Pick::Mixer,
+            3 => Pick::Sound,
+            4 => {
+                let to = (!own) as u32;
+                let _ = RegSetKeyValueW(HKEY_CURRENT_USER, MINE, w!("WindowsAccent"), REG_DWORD.0, Some(&to as *const _ as _), 4);
+                Pick::None
+            }
+            5 => {
+                start_with_windows(!starts);
+                Pick::None
+            }
+            6 => Pick::Quit,
+            _ => Pick::None,
+        }
+    }
+}
+
+fn number(key: PCWSTR, name: PCWSTR) -> Option<u32> {
+    let (mut value, mut size) = (0u32, 4u32);
+    let read = unsafe {
+        RegGetValueW(HKEY_CURRENT_USER, key, name, RRF_RT_REG_DWORD, None, Some(&mut value as *mut _ as _), Some(&mut size))
+    };
+    (read == ERROR_SUCCESS).then_some(value)
+}
+
+pub fn light_apps() -> bool {
+    number(THEME, w!("AppsUseLightTheme")) == Some(1)
+}
+
+fn light_taskbar() -> bool {
+    number(THEME, w!("SystemUsesLightTheme")) == Some(1)
+}
+
+pub fn see_through() -> bool {
+    number(THEME, w!("EnableTransparency")) != Some(0)
+}
+
+/// The Windows accent colour as red, green, blue, if the user chose it in the menu.
+pub fn accent() -> Option<u32> {
+    if number(MINE, w!("WindowsAccent")) != Some(1) {
+        return None;
+    }
+    let c = number(w!(r"Software\Microsoft\Windows\DWM"), w!("AccentColor"))?;
+    Some((c & 0xFF) << 16 | (c & 0xFF00) | (c >> 16 & 0xFF))
+}
+
+fn command() -> String {
+    std::env::current_exe().map(|p| format!("\"{}\"", p.display())).unwrap_or_default()
+}
+
+fn starts_with_windows() -> bool {
+    let mut text = [0u16; 1024];
+    let mut size = size_of_val(&text) as u32;
+    let read = unsafe {
+        RegGetValueW(HKEY_CURRENT_USER, RUN, w!("Swell"), RRF_RT_REG_SZ, None, Some(text.as_mut_ptr() as _), Some(&mut size))
+    };
+    read == ERROR_SUCCESS && String::from_utf16_lossy(&text).trim_end_matches('\0') == command()
+}
+
+fn start_with_windows(on: bool) {
+    unsafe {
+        if on {
+            let text = HSTRING::from(command());
+            let size = (text.len() as u32 + 1) * 2;
+            let _ = RegSetKeyValueW(HKEY_CURRENT_USER, RUN, w!("Swell"), REG_SZ.0, Some(text.as_ptr() as _), size);
+        } else {
+            let _ = RegDeleteKeyValueW(HKEY_CURRENT_USER, RUN, w!("Swell"));
+        }
+    }
+}
+
+/// Lets the menu follow the dark theme. Windows has this only by number.
+fn dark_menus() {
+    unsafe {
+        if let Ok(library) = LoadLibraryExW(w!("uxtheme.dll"), None, LOAD_LIBRARY_SEARCH_SYSTEM32)
+            && let Some(set) = GetProcAddress(library, PCSTR(135 as _))
+        {
+            let set: extern "system" fn(i32) -> i32 = std::mem::transmute(set);
+            set(1);
+        }
+    }
+}

@@ -1,7 +1,8 @@
 # Security
 
 Please report a security problem in private, not in an issue:
-[report it here](https://github.com/Redwan002117/swell/security/advisories/new). Only the maintainers can read it. Say what
+[report it here](https://github.com/Redwan002117/swell/security/advisories/new). Only the maintainers can read it. Without a GitHub account, write to
+[redwan@bohuvuj.com](mailto:redwan@bohuvuj.com). Say what
 you did, what happened, and which version of Windows and Swell you have. You get an answer as soon as possible, and
 credit in the release that fixes it if you want that.
 

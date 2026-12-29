@@ -3,7 +3,9 @@ name = "swell"
 version = "0.1.0"
 edition = "2024"
 description = "A small volume mixer for the Windows tray"
+authors = ["Redwan Rashid Rico <redwan@bohuvuj.com>"]
 license = "MIT"
+homepage = "https://swell.bohuvuj.com/"
 repository = "https://github.com/Redwan002117/swell"
 publish = false
 

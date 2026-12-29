@@ -4,6 +4,7 @@
 mod apps;
 mod audio;
 mod draw;
+mod install;
 mod memory;
 mod tray;
 mod ui;
@@ -85,6 +86,15 @@ fn main() -> Result<()> {
             }
             return Ok(());
         }
+        ["--install"] => return install::install().map_err(|why| Error::new(E_FAIL, why)),
+        ["--uninstall", ref more @ ..] => {
+            install::uninstall(more == ["--quiet"]);
+            return Ok(());
+        }
+        // Installed from the menu of a copy that is still running.
+        ["--installed", pid] => {
+            pid.parse().ok().map(update::wait_for);
+        }
         _ => {}
     }
     unsafe {
@@ -92,6 +102,11 @@ fn main() -> Result<()> {
         if std::env::args().any(|a| a == "--list") {
             CoInitializeEx(None, COINIT_APARTMENTTHREADED).ok()?;
             print!("{}", audio::report());
+            return Ok(());
+        }
+        // Copies that are being worked on don't install themselves. This comes before the look for a running one,
+        // because a newer download may have to replace that.
+        if !cfg!(debug_assertions) && install::at_start(!tray::started_before()) {
             return Ok(());
         }
         // Starting it a second time opens the flyout of the one that already runs.
@@ -159,7 +174,11 @@ fn main() -> Result<()> {
         with(|p| {
             p.icon();
             let news = update::begin();
-            if tray::first_start() {
+            install::refresh();
+            let first = tray::first_start();
+            if args.first().is_some_and(|a| a == "--installed") {
+                p.tray.say("Swell is installed", "It starts with Windows. You can delete the file you downloaded.");
+            } else if first {
                 p.tray.say("Swell is here", "It starts with Windows. Right-click its icon to change that.");
             } else if let Some((title, text)) = news {
                 p.tray.say(&title, text);
@@ -481,6 +500,11 @@ extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: LPARAM) 
                     tray::Pick::Sound => open_settings(w!("ms-settings:sound")),
                     tray::Pick::Remember(on) => {
                         with(|p| p.sound.send(Cmd::Remember(on)));
+                    }
+                    tray::Pick::Install => {
+                        if install::from_menu() {
+                            unsafe { PostQuitMessage(0) }
+                        }
                     }
                     tray::Pick::Look => update::look_now(teller(window)),
                     tray::Pick::Update => update::install(teller(window)),

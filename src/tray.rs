@@ -160,7 +160,7 @@ pub enum Pick {
     Open,
     Mixer,
     Sound,
-    Remember(bool),
+    Settings,
     Install,
     Look,
     Update,
@@ -171,17 +171,12 @@ pub enum Pick {
 pub fn menu(window: HWND) -> Pick {
     unsafe {
         let Ok(menu) = CreatePopupMenu() else { return Pick::None };
-        let tick = |on: bool| if on { MF_CHECKED } else { MF_UNCHECKED };
-        let (starts, own) = (starts_with_windows(), number(MINE, w!("WindowsAccent")) == Some(1));
-        let (offer, looks) = (update::offered(), looks_for_updates());
+        let offer = update::offered();
         let _ = AppendMenuW(menu, MF_STRING, 1, w!("Open Swell"));
+        let _ = AppendMenuW(menu, MF_STRING, 4, w!("Settings"));
         let _ = AppendMenuW(menu, MF_SEPARATOR, 0, None);
         let _ = AppendMenuW(menu, MF_STRING, 2, w!("Windows volume mixer"));
         let _ = AppendMenuW(menu, MF_STRING, 3, w!("Windows sound settings"));
-        let _ = AppendMenuW(menu, MF_SEPARATOR, 0, None);
-        let _ = AppendMenuW(menu, MF_STRING | tick(own), 4, w!("Use the Windows accent colour"));
-        let _ = AppendMenuW(menu, MF_STRING | tick(starts), 5, w!("Start with Windows"));
-        let _ = AppendMenuW(menu, MF_STRING | tick(remembers()), 7, w!("Remember the volume of each app"));
         let _ = AppendMenuW(menu, MF_SEPARATOR, 0, None);
         match offer {
             Some(version) => {
@@ -193,7 +188,6 @@ pub fn menu(window: HWND) -> Pick {
                 let _ = AppendMenuW(menu, MF_STRING, 10, w!("Look for updates now"));
             }
         }
-        let _ = AppendMenuW(menu, MF_STRING | tick(looks), 11, w!("Look for updates by itself"));
         let _ = AppendMenuW(menu, MF_SEPARATOR, 0, None);
         if !install::installed() {
             let _ = AppendMenuW(menu, MF_STRING, 12, w!("Install on this computer"));
@@ -210,34 +204,18 @@ pub fn menu(window: HWND) -> Pick {
             1 => Pick::Open,
             2 => Pick::Mixer,
             3 => Pick::Sound,
-            4 => {
-                set_number(w!("WindowsAccent"), !own as u32);
-                Pick::None
-            }
-            5 => {
-                start_with_windows(!starts);
-                Pick::None
-            }
+            4 => Pick::Settings,
             6 => Pick::Quit,
-            7 => {
-                let on = !remembers();
-                set_number(w!("Remember"), on as u32);
-                Pick::Remember(on)
-            }
             8 => Pick::Update,
             9 => offer.map_or(Pick::None, Pick::New),
             10 => Pick::Look,
             12 => Pick::Install,
-            11 => {
-                set_number(w!("Updates"), !looks as u32);
-                Pick::None
-            }
             _ => Pick::None,
         }
     }
 }
 
-fn number(key: PCWSTR, name: PCWSTR) -> Option<u32> {
+pub fn number(key: PCWSTR, name: PCWSTR) -> Option<u32> {
     let (mut value, mut size) = (0u32, 4u32);
     let read = unsafe {
         RegGetValueW(HKEY_CURRENT_USER, key, name, RRF_RT_REG_DWORD, None, Some(&mut value as *mut _ as _), Some(&mut size))
@@ -245,18 +223,18 @@ fn number(key: PCWSTR, name: PCWSTR) -> Option<u32> {
     (read == ERROR_SUCCESS).then_some(value)
 }
 
-fn set_number(name: PCWSTR, to: u32) {
+pub fn set_number(name: PCWSTR, to: u32) {
     unsafe {
         let _ = RegSetKeyValueW(HKEY_CURRENT_USER, MINE, name, REG_DWORD.0, Some(&to as *const _ as _), 4);
     }
 }
 
-/// On unless it was turned off in the menu.
+/// On unless it was turned off in the settings.
 pub fn remembers() -> bool {
     number(MINE, w!("Remember")) != Some(0)
 }
 
-/// On unless it was turned off in the menu.
+/// On unless it was turned off in the settings.
 pub fn looks_for_updates() -> bool {
     number(MINE, w!("Updates")) != Some(0)
 }
@@ -278,11 +256,8 @@ pub fn see_through() -> bool {
     number(THEME, w!("EnableTransparency")) != Some(0)
 }
 
-/// The Windows accent colour as red, green, blue, if the user chose it in the menu.
+/// The Windows accent colour as red, green, blue.
 pub fn accent() -> Option<u32> {
-    if number(MINE, w!("WindowsAccent")) != Some(1) {
-        return None;
-    }
     let c = number(w!(r"Software\Microsoft\Windows\DWM"), w!("AccentColor"))?;
     Some((c & 0xFF) << 16 | (c & 0xFF00) | (c >> 16 & 0xFF))
 }
@@ -313,7 +288,7 @@ pub fn first_start() -> bool {
     true
 }
 
-fn starts_with_windows() -> bool {
+pub fn starts_with_windows() -> bool {
     entry().is_some_and(|e| e == command()) && !turned_off()
 }
 
@@ -335,7 +310,7 @@ fn entry() -> Option<String> {
     (read == ERROR_SUCCESS).then(|| String::from_utf16_lossy(&text[..size as usize / 2]).trim_end_matches('\0').to_string())
 }
 
-fn start_with_windows(on: bool) {
+pub fn start_with_windows(on: bool) {
     unsafe {
         if on {
             write_entry();

@@ -6,16 +6,18 @@ mod audio;
 mod draw;
 mod install;
 mod memory;
+mod settings;
 mod tray;
 mod ui;
 mod update;
 
 use audio::{Cmd, Shared};
 use draw::{Gfx, MARGIN};
+use settings::{Accent, Change, Keys, Look, SHORTCUTS, Settings};
 use std::cell::RefCell;
 use std::sync::mpsc::Sender;
 use std::time::{Duration, Instant};
-use ui::{Action, Key, Spring, View, WIDTH};
+use ui::{Action, Key, Link, Page, Spring, View, WIDTH};
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Dwm::*;
 use windows::Win32::Graphics::Gdi::*;
@@ -51,6 +53,10 @@ struct Program {
     dirty: bool,
     scale: f32,
     size: (i32, i32),
+    /// The point it opened over.
+    at: POINT,
+    /// The shortcuts Windows was asked for.
+    armed: [u32; 2],
     /// Windows let us take the keyboard, so it will also tell us when we lose it.
     active: bool,
     /// The last message next to the icon offered an update, so a click on it means yes.
@@ -168,10 +174,14 @@ fn main() -> Result<()> {
             dirty: false,
             scale: 1.,
             size: (100, 100),
+            at: POINT::default(),
+            armed: [0; 2],
             active: false,
             offering: false,
         }));
         with(|p| {
+            p.view.settings = Settings::load();
+            p.arm();
             p.icon();
             let news = update::begin();
             install::refresh();
@@ -179,7 +189,7 @@ fn main() -> Result<()> {
             if args.first().is_some_and(|a| a == "--installed") {
                 p.tray.say("Swell is installed", "It starts with Windows. You can delete the file you downloaded.");
             } else if first {
-                p.tray.say("Swell is here", "It starts with Windows. Right-click its icon to change that.");
+                p.tray.say("Swell is here", "It starts with Windows. You can change that in its settings.");
             } else if let Some((title, text)) = news {
                 p.tray.say(&title, text);
             }
@@ -190,6 +200,9 @@ fn main() -> Result<()> {
         }
         if std::env::args().any(|a| a == "--open") {
             let _ = PostMessageW(Some(window), WM_TOGGLE, WPARAM(0), LPARAM(0));
+        }
+        if std::env::args().any(|a| a == "--settings") {
+            open_page(window);
         }
 
         let mut message = MSG::default();
@@ -225,13 +238,58 @@ fn main() -> Result<()> {
 impl Program {
     /// Opens over the point that was clicked, on that screen.
     fn show(&mut self, at: POINT) {
+        self.at = at;
+        self.view.settings = Settings::load();
+        self.dress();
+        let mut motion = BOOL(1);
+        unsafe {
+            let _ = SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, Some(&mut motion as *mut _ as _), Default::default());
+        }
+        self.view.motion = motion.as_bool();
+        let (left, top) = self.measure();
+        let snap = self.shared.snap.lock().unwrap().clone();
+        self.view.open(snap);
+        let _ = self.sound.send(Cmd::Show);
+        self.open = true;
+        self.shown = Spring::at(0.001);
+        self.shown.to = 1.;
+        self.last = Instant::now() - Duration::from_millis(16);
+        self.dirty = true;
+        self.frame();
+        self.put(left, top);
+    }
+
+    /// The theme and colour from the settings.
+    fn dress(&mut self) {
+        let light = match self.view.settings.look {
+            Look::Windows => tray::light_apps(),
+            Look::Light => true,
+            Look::Dark => false,
+        };
+        let accent = match self.view.settings.accent {
+            Accent::Swell => None,
+            Accent::Windows => tray::accent(),
+            Accent::Own(rgb) => Some(rgb),
+        };
+        self.view.theme = ui::theme(light, accent, glass() && tray::see_through());
+    }
+
+    fn put(&self, left: i32, top: i32) {
+        unsafe {
+            let _ = SetWindowPos(self.window, Some(HWND_TOPMOST), left, top, self.size.0, self.size.1, SWP_SHOWWINDOW);
+        }
+    }
+
+    /// Fits the window to that screen and the size from the settings. Gives its place.
+    fn measure(&mut self) -> (i32, i32) {
+        let at = self.at;
         unsafe {
             let monitor = MonitorFromPoint(at, MONITOR_DEFAULTTONEAREST);
             let mut about = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
             let _ = GetMonitorInfoW(monitor, &mut about);
             let (mut dpi, mut same) = (96, 96);
             let _ = GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &mut dpi, &mut same);
-            self.scale = dpi as f32 / 96.;
+            self.scale = dpi as f32 / 96. * self.view.settings.size.scale();
             let list = |r: RECT| [r.left, r.top, r.right, r.bottom];
             let free = (about.rcWork.bottom - about.rcWork.top) as f32 / self.scale;
             self.view.max_height = (free - 90.).min(680.);
@@ -241,25 +299,10 @@ impl Program {
             let (x, y) =
                 ui::place(at.x, (px(WIDTH), px(self.view.max_height)), list(about.rcMonitor), list(about.rcWork), self.scale);
 
-            self.view.theme = ui::theme(tray::light_apps(), tray::accent(), glass() && tray::see_through());
-            let mut motion = BOOL(1);
-            let _ = SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, Some(&mut motion as *mut _ as _), Default::default());
-            self.view.motion = motion.as_bool();
-            let snap = self.shared.snap.lock().unwrap().clone();
-            self.view.open(snap);
-            let _ = self.sound.send(Cmd::Show);
-
             self.size = size;
             let fitted = self.gfx.fit((size.0 as u32, size.1 as u32), self.scale);
             self.recover(fitted);
-            self.open = true;
-            self.shown = Spring::at(0.001);
-            self.shown.to = 1.;
-            self.last = Instant::now() - Duration::from_millis(16);
-            self.dirty = true;
-            self.frame();
-            let (left, top) = (x - px(MARGIN), y - px(MARGIN));
-            let _ = SetWindowPos(self.window, Some(HWND_TOPMOST), left, top, size.0, size.1, SWP_SHOWWINDOW);
+            (x - px(MARGIN), y - px(MARGIN))
         }
     }
 
@@ -269,6 +312,8 @@ impl Program {
             self.closed = Instant::now();
             self.shown.to = 0.;
             self.view.up();
+            self.view.listening = None;
+            self.arm();
             let _ = self.sound.send(Cmd::Hide);
         }
     }
@@ -365,6 +410,7 @@ impl Program {
     }
 
     fn icon(&mut self) {
+        self.view.offer = update::offered().map(|v| v.to_string());
         let snap = self.shared.snap.lock().unwrap().clone();
         let text = match &snap.output {
             Some(d) if snap.master.muted => format!("Swell: muted - {}", d.name),
@@ -385,14 +431,81 @@ impl Program {
                 Action::Sound(cmd) => {
                     let _ = self.sound.send(cmd);
                 }
-                Action::Settings => {
+                Action::Change(change) => self.changed(change),
+                Action::Link(Link::Update) if update::offered().is_some() => update::install(teller(self.window)),
+                Action::Link(Link::Update) => update::look_now(teller(self.window)),
+                Action::Link(link) => {
                     self.hide();
-                    open_settings(w!("ms-settings:sound"));
+                    open_settings(if link == Link::Mixer { w!("ms-settings:apps-volume") } else { w!("ms-settings:sound") });
                 }
                 Action::Close => self.hide(),
             }
         }
+        self.arm();
         self.dirty = true;
+    }
+
+    fn changed(&mut self, change: Change) {
+        settings::keep(&change);
+        match change {
+            Change::Remember(on) => {
+                let _ = self.sound.send(Cmd::Remember(on));
+            }
+            Change::Look(_) | Change::Accent(_) => self.dress(),
+            Change::Size(_) => {
+                let (left, top) = self.measure();
+                self.dirty = true;
+                self.frame();
+                self.put(left, top);
+            }
+            _ => {}
+        }
+    }
+
+    /// Gives Windows the shortcuts from the settings. While new keys are chosen it takes them back, or they would act.
+    fn arm(&mut self) {
+        for which in SHORTCUTS {
+            let at = which as usize;
+            let code = if self.view.listening.is_some() { 0 } else { self.view.settings.keys[at].code };
+            if self.armed[at] == code {
+                continue;
+            }
+            self.armed[at] = code;
+            unsafe {
+                let _ = UnregisterHotKey(Some(self.window), at as i32 + 1);
+                if code != 0 {
+                    let held = HOT_KEY_MODIFIERS(code >> 16) | MOD_NOREPEAT;
+                    let given = RegisterHotKey(Some(self.window), at as i32 + 1, held, code & 0xFFFF);
+                    self.view.taken[at] = given.is_err();
+                }
+            }
+        }
+    }
+
+    /// The next keys for a shortcut. False when none is being chosen.
+    fn listen(&mut self, key: u16) -> bool {
+        let Some(which) = self.view.listening else { return false };
+        let code = settings::with_held(key);
+        if settings::only_held(key) {
+            return true;
+        }
+        if settings::usable(code) {
+            self.view.listening = None;
+            let actions = self.view.change(Change::Keys(which, Keys { code, name: settings::name_of(code) }));
+            self.act(actions);
+        } else if VIRTUAL_KEY(key) == VK_ESCAPE {
+            self.view.listening = None;
+            self.act(vec![]);
+        } else {
+            self.view.wrong_keys = true;
+            self.dirty = true;
+        }
+        true
+    }
+
+    fn mute_everything(&mut self) {
+        let muted = self.shared.snap.lock().unwrap().master.muted;
+        self.act(vec![Action::Sound(Cmd::MuteMaster(!muted))]);
     }
 
     fn point(&self, l: LPARAM) -> (f32, f32) {
@@ -433,6 +546,31 @@ fn hear(news: update::News) {
 fn open_settings(what: PCWSTR) {
     unsafe {
         ShellExecuteW(None, w!("open"), what, None, None, SW_SHOWNORMAL);
+    }
+}
+
+/// Opens the flyout with the settings.
+fn open_page(window: HWND) {
+    if with(|p| p.open) == Some(false) {
+        with(|p| p.closed = Instant::now() - Duration::from_secs(1));
+        toggle(window, None);
+    }
+    with(|p| {
+        p.view.turn_to(Page::Settings);
+        p.dirty = true;
+    });
+}
+
+/// A shortcut can be pressed with the mouse anywhere, so the flyout opens where the tray is, on that screen.
+fn tray_corner() -> POINT {
+    unsafe {
+        let mut at = POINT::default();
+        let _ = GetCursorPos(&mut at);
+        let mut about = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
+        if GetMonitorInfoW(MonitorFromPoint(at, MONITOR_DEFAULTTONEAREST), &mut about).as_bool() {
+            at = POINT { x: about.rcMonitor.right - 1, y: about.rcMonitor.bottom - 1 };
+        }
+        at
     }
 }
 
@@ -498,9 +636,7 @@ extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: LPARAM) 
                     tray::Pick::Open => toggle(window, None),
                     tray::Pick::Mixer => open_settings(w!("ms-settings:apps-volume")),
                     tray::Pick::Sound => open_settings(w!("ms-settings:sound")),
-                    tray::Pick::Remember(on) => {
-                        with(|p| p.sound.send(Cmd::Remember(on)));
-                    }
+                    tray::Pick::Settings => open_page(window),
                     tray::Pick::Install => {
                         if install::from_menu() {
                             unsafe { PostQuitMessage(0) }
@@ -514,13 +650,14 @@ extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: LPARAM) 
                 }
             }
             WM_MBUTTONUP => {
-                with(|p| {
-                    let muted = p.shared.snap.lock().unwrap().master.muted;
-                    p.act(vec![Action::Sound(Cmd::MuteMaster(!muted))]);
-                });
+                with(Program::mute_everything);
             }
             _ => {}
         },
+        WM_HOTKEY if w.0 == 1 => toggle(window, Some(tray_corner())),
+        WM_HOTKEY => {
+            with(Program::mute_everything);
+        }
         WM_ACTIVATE if w.0 & 0xFFFF == 0 => {
             with(|p| p.hide());
         }
@@ -583,6 +720,7 @@ extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: LPARAM) 
                 p.act(actions);
             });
         }
+        WM_KEYDOWN | WM_SYSKEYDOWN if with(|p| p.listen(w.0 as u16)) == Some(true) => {}
         WM_KEYDOWN => {
             let shift = unsafe { GetKeyState(VK_SHIFT.0 as i32) } < 0;
             let key = match VIRTUAL_KEY(w.0 as u16) {

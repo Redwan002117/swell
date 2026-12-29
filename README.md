@@ -1,7 +1,8 @@
-<p align="center"><a href="https://swell-mixer.vercel.app/"><img src="site/og.png" width="100%" alt="Swell: every app at the volume you want"></a></p>
+<p align="center"><a href="https://swell.bohuvuj.com/"><img src="site/og.png" width="100%" alt="Swell: every app at the volume you want"></a></p>
 
 <p align="center">
-  <a href="https://swell-mixer.vercel.app/"><b>Website</b></a> &nbsp;&nbsp;
+  <a href="https://swell.bohuvuj.com/"><b>Website</b></a> &nbsp;&nbsp;
+  <a href="https://github.com/Redwan002117/swell/releases/latest/download/swell.exe"><b>Download</b></a> &nbsp;&nbsp;
   <a href="#build-it"><b>Build it</b></a> &nbsp;&nbsp;
   <a href="https://github.com/Redwan002117/swell/issues"><b>Report a problem</b></a> &nbsp;&nbsp;
   <a href="LICENSE"><b>MIT licence</b></a>
@@ -22,6 +23,14 @@ there: turn one down, mute it, or send it to another output.
 - **Quiet.** It uses no processor time while it is closed.
 
 <br clear="right">
+
+## Get it
+
+[Download `swell.exe`](https://github.com/Redwan002117/swell/releases/latest/download/swell.exe) and start it. There is no installer: put the file where it can stay, because from its first
+start on it also starts with Windows. Right-click its speaker in the tray to turn that off.
+
+The file is not signed, so Windows may warn you the first time. "More info", then "Run anyway" starts it. Its SHA-256 is in
+the notes of [the release](https://github.com/Redwan002117/swell/releases/latest). Or build it yourself, as below.
 
 ## Use it
 
@@ -55,7 +64,6 @@ cargo build --release
 ```
 
 The program is `target\release\swell.exe`. It runs by itself: there is nothing else to install.
-From its first start on it also starts with Windows. Right-click the speaker to turn that off.
 
 ## What to know
 
@@ -97,6 +105,8 @@ For a problem with sound, say which Windows you have (`winver`) and add what `sw
 the names of your sound devices and programs, so read it before you post it.
 
 Found a hole in its security? Please read [SECURITY.md](SECURITY.md) and report it in private.
+
+Anything else: [redwan@bohuvuj.com](mailto:redwan@bohuvuj.com).
 
 ## Contributors
 

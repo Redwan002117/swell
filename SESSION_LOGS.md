@@ -81,3 +81,10 @@ protections and a wiki.
 and stayed at 40% on both outputs. 16 ms of processor time in 8 seconds while closed. The page at 1280 and 375 px, no errors.
 
 **Not checked:** a real Bluetooth headset, a real sign-in to Windows, and the new parts on Windows 10.
+
+## 2026-12-30: Release 0.1.0
+
+**Done:** release merged into `main`, `preview` brought level with it.
+
+**Open:** the website is not live. GitHub did not start the job "Website": "your account is locked due to a billing issue". Nothing
+is wrong in the workflow as far as can be seen, but it has not run yet. Once the lock is gone: run "Website" again on `main`.

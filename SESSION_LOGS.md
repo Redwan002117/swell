@@ -395,3 +395,13 @@ fd5ccfc6a47c4d243d06979505c041107232ff841ac1078c7eca4d7184f82aaa, signed with th
 **Checked:** both public files are the built ones, the six website pages are those of `main`, and a 0.2.6 finds the update at the public
 address, accepts its signature and shows what changed. 30 tests, lint and format pass.
 **Not checked:** pressing Update on an installed Swell with the public file. The owner's three computers still have 0.2.5.
+
+## 2026-12-31: installing 0.2.7, every way
+
+**Asked:** does "Install on this computer" work properly. Tested on Windows 11 with the code of v0.2.7 (and v0.2.6 as the older one), built with
+its own names for window, settings and startup entry, in a user folder with spaces, "&" and "Ü" in its name.
+**All fine:** new download and Yes; the same download again; No and later from the settings or from the icon's menu; over an older installed
+one (settings kept); over an older one that runs from a file with its menu open; in a locked folder (a message, and Swell keeps running);
+removing it (nothing left). The installed file has no mark "from the internet", and the download can be deleted. No code changed.
+**Watch out:** a test click muted the microphone by mistake; it was switched on again.
+**Not checked:** the signed release file itself, the Windows warning for a downloaded file, and installing on Windows 10 with 0.2.7.

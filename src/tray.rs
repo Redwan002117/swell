@@ -12,9 +12,11 @@ use windows::Win32::UI::Shell::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::*;
 
-pub const NIN_SELECT: u32 = WM_USER;
-pub const NIN_KEYSELECT: u32 = WM_USER + 1;
-pub const NIN_BALLOONUSERCLICK: u32 = WM_USER + 5;
+const NIN_SELECT: u32 = WM_USER;
+const NIN_KEYSELECT: u32 = WM_USER + 1;
+const NIN_BALLOONUSERCLICK: u32 = WM_USER + 5;
+/// The number of the icon. Swell has only one.
+const ICON: u32 = 1;
 const THEME: PCWSTR = w!(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
 const RUN: PCWSTR = w!(r"Software\Microsoft\Windows\CurrentVersion\Run");
 /// Where Windows keeps which of them were turned off.
@@ -25,6 +27,36 @@ const MINE: PCWSTR = w!(r"Software\Swell");
 pub fn taskbar_restarted() -> u32 {
     static ID: OnceLock<u32> = OnceLock::new();
     *ID.get_or_init(|| unsafe { RegisterWindowMessageW(w!("TaskbarCreated")) })
+}
+
+/// What someone did with the icon.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Heard {
+    /// With the place of the icon, if it is known.
+    Open(Option<(i32, i32)>),
+    Menu,
+    Mute,
+    Message,
+}
+
+/// Reads what the taskbar says about the icon. Swell asks for the newer way of saying it, but some taskbars agree and still
+/// use the old one, such as Smooth on Windows 10. The newer way has the number of the icon beside the event. The old one has
+/// only the event, and knows no more than the buttons of the mouse.
+pub fn heard(w: usize, l: isize) -> Option<Heard> {
+    let (event, icon) = (l as u32 & 0xFFFF, l as u32 >> 16);
+    let newer = icon == ICON;
+    match event {
+        NIN_SELECT | NIN_KEYSELECT if newer => {
+            let (x, y) = ((w & 0xFFFF) as i16 as i32, (w >> 16 & 0xFFFF) as i16 as i32);
+            Some(Heard::Open((x != 0 || y != 0).then_some((x, y))))
+        }
+        WM_CONTEXTMENU if newer => Some(Heard::Menu),
+        WM_LBUTTONUP | NIN_KEYSELECT if !newer => Some(Heard::Open(None)),
+        WM_RBUTTONUP if !newer => Some(Heard::Menu),
+        WM_MBUTTONUP => Some(Heard::Mute),
+        NIN_BALLOONUSERCLICK => Some(Heard::Message),
+        _ => None,
+    }
 }
 
 /// No volume is this step.
@@ -97,7 +129,7 @@ impl Tray {
         NOTIFYICONDATAW {
             cbSize: size_of::<NOTIFYICONDATAW>() as u32,
             hWnd: self.window,
-            uID: 1,
+            uID: ICON,
             uFlags: NIF_ICON | NIF_MESSAGE | NIF_TIP | NIF_SHOWTIP,
             uCallbackMessage: self.message,
             hIcon: self.icon,
@@ -386,5 +418,24 @@ mod tests {
         assert!(!is_11("19045\0\0"));
         assert!(is_11("22000\0"));
         assert!(!is_11(""));
+    }
+
+    #[test]
+    fn a_click_is_heard_in_both_ways() {
+        let newer = |event: u32| heard(868 << 16 | 605, (ICON << 16 | event) as isize);
+        let old = |event: u32| heard(ICON as usize, event as isize);
+        // One click is told in several events, and only one of them may count.
+        let left = [WM_MOUSEMOVE, WM_LBUTTONDOWN, WM_LBUTTONUP, NIN_SELECT];
+        let right = [WM_MOUSEMOVE, WM_RBUTTONDOWN, WM_RBUTTONUP, WM_CONTEXTMENU];
+        assert_eq!(left.into_iter().filter_map(newer).collect::<Vec<_>>(), [Heard::Open(Some((605, 868)))]);
+        assert_eq!(left.into_iter().filter_map(old).collect::<Vec<_>>(), [Heard::Open(None)]);
+        assert_eq!(right.into_iter().filter_map(newer).collect::<Vec<_>>(), [Heard::Menu]);
+        assert_eq!(right.into_iter().filter_map(old).collect::<Vec<_>>(), [Heard::Menu]);
+        for way in [&newer as &dyn Fn(u32) -> _, &old] {
+            assert_eq!(way(WM_MBUTTONUP), Some(Heard::Mute));
+            assert_eq!(way(NIN_BALLOONUSERCLICK), Some(Heard::Message));
+        }
+        // A screen to the left of the first one.
+        assert_eq!(heard(0x0010_FFF0, (ICON << 16 | NIN_SELECT) as isize), Some(Heard::Open(Some((-16, 16)))));
     }
 }

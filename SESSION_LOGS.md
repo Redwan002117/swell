@@ -207,3 +207,11 @@ opens this page.
 **Released 0.2.2 (2026-12-30):** pull request 24 merged into `main`, release v0.2.2 with `swell.exe` (839,400 bytes, SHA-256
 7ba687aa…) and `swell.update`, website and wiki live. Checked from outside: both files are the signed ones, the pages match the
 repository, the page counts version 0.2.2.
+
+## 2026-12-30: Clicks on the icon did nothing on Windows 10 (0.2.3)
+
+**Reported:** left and right clicks on Swell's icon in the taskbar Smooth did nothing on the Windows 10 laptop, and on another Windows 10
+computer. **Cause:** Swell asks for the newer format of tray messages and Windows answers yes, but Smooth 0.7.1 on Windows 10 kept
+sending the old one, which Swell ignored. Why Smooth does so there is not known. **Fix:** `tray::heard` reads both formats, and counts
+one click once. **Files:** `src/tray.rs`, `src/main.rs`, `CHANGELOG.md`, the changelog page. **Checked:** fmt, clippy, 24 tests; real
+clicks on the laptop: 0.2.2 ignored all, the new build opened and closed the mixer and opened the menu.

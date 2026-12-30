@@ -26,6 +26,7 @@ use windows::Win32::Graphics::Dwm::*;
 use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::System::Com::*;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::System::Threading::{CreateMutexW, ReleaseMutex, WaitForSingleObject};
 use windows::Win32::UI::Controls::WM_MOUSELEAVE;
 use windows::Win32::UI::HiDpi::*;
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
@@ -37,6 +38,7 @@ use windows::core::*;
 const CLASS: PCWSTR = if cfg!(debug_assertions) { w!("SwellFlyoutDev") } else { w!("SwellFlyout") };
 const WM_SNAP: u32 = WM_APP + 1;
 const WM_TOGGLE: u32 = WM_APP + 2;
+const STARTING: PCWSTR = if cfg!(debug_assertions) { w!("SwellStartsDev") } else { w!("SwellStarts") };
 const WM_TRAY: u32 = WM_APP + 3;
 const WM_NEWS: u32 = WM_APP + 4;
 const WM_INSTALL: u32 = WM_APP + 5;
@@ -62,6 +64,8 @@ struct Program {
     shown: Spring,
     open: bool,
     closed: Instant,
+    /// Where the mouse was pressed when that closed it.
+    pressed: Option<POINT>,
     last: Instant,
     /// When it last made sure that nothing covers it.
     raised: Instant,
@@ -72,6 +76,8 @@ struct Program {
     at: POINT,
     /// The shortcuts Windows was asked for.
     armed: [u32; 2],
+    /// The last key on the icon.
+    keyed: Instant,
     /// Windows let us take the keyboard, so it will also tell us when we lose it.
     active: bool,
     /// The last message next to the icon offered an update, so a click on it means yes.
@@ -97,7 +103,11 @@ fn with<T>(f: impl FnOnce(&mut Program) -> T) -> Option<T> {
 
 fn leave() {
     LEAVING.store(true, Relaxed);
-    unsafe { PostQuitMessage(0) }
+    unsafe {
+        // An open menu swallows the end.
+        let _ = EndMenu();
+        PostQuitMessage(0);
+    }
 }
 
 /// Copying can take some seconds, because a virus scanner looks at the new file first. Clicks don't count until it is done.
@@ -148,6 +158,10 @@ fn main() -> Result<()> {
         if !cfg!(debug_assertions) && install::at_start(!tray::started_before()) {
             return Ok(());
         }
+        // Two that start at the same moment must not both find nobody. This lasts until the window is there.
+        // Without it Swell starts all the same, such as beside one that an administrator started.
+        let turn = CreateMutexW(None, false, STARTING).unwrap_or_default();
+        WaitForSingleObject(turn, 10_000);
         // Starting it a second time opens the flyout of the one that already runs.
         if let Ok(other) = FindWindowW(CLASS, None) {
             let mut pid = 0;
@@ -178,6 +192,8 @@ fn main() -> Result<()> {
             Some(instance),
             None,
         )?;
+        let _ = ReleaseMutex(turn);
+        let _ = CloseHandle(turn);
         let on = BOOL(1);
         let accepted = DwmSetWindowAttribute(window, DWMWA_USE_HOSTBACKDROPBRUSH, &on as *const _ as _, 4).is_ok();
         // Windows 10 has no blur for this kind of window.
@@ -202,6 +218,7 @@ fn main() -> Result<()> {
             shown: Spring::at(0.),
             open: false,
             closed: Instant::now() - Duration::from_secs(1),
+            pressed: None,
             last: Instant::now(),
             raised: Instant::now(),
             dirty: false,
@@ -209,6 +226,7 @@ fn main() -> Result<()> {
             size: (100, 100),
             at: POINT::default(),
             armed: [0; 2],
+            keyed: Instant::now(),
             active: false,
             click: Click::Nothing,
         }));
@@ -350,6 +368,7 @@ impl Program {
         if self.open {
             self.open = false;
             self.closed = Instant::now();
+            self.pressed = main_button_down().then(mouse);
             self.shown.to = 0.;
             self.view.up();
             self.view.listening = None;
@@ -442,11 +461,7 @@ impl Program {
     }
 
     fn clicked_outside(&self) -> bool {
-        unsafe {
-            let mut at = POINT::default();
-            let _ = GetCursorPos(&mut at);
-            GetAsyncKeyState(VK_LBUTTON.0 as i32) < 0 && WindowFromPoint(at) != self.window && self.shown.x > 0.5
-        }
+        unsafe { main_button_down() && WindowFromPoint(mouse()) != self.window && self.shown.x > 0.5 }
     }
 
     fn icon(&mut self) {
@@ -464,7 +479,12 @@ impl Program {
             None => text,
         };
         let heard = snap.output.is_some() && !snap.master.muted;
-        self.tray.set(&self.gfx, heard.then_some(snap.master.volume), &text);
+        let volume = heard.then_some(snap.master.volume);
+        if let Err(error) = self.tray.set(&self.gfx, volume, &text) {
+            // While the flyout is closed, nothing else would notice that drawing has to start again.
+            self.recover(Err(error));
+            let _ = self.tray.set(&self.gfx, volume, &text);
+        }
     }
 
     fn act(&mut self, actions: Vec<Action>) {
@@ -553,6 +573,10 @@ impl Program {
         true
     }
 
+    fn told_twice(&mut self) -> bool {
+        std::mem::replace(&mut self.keyed, Instant::now()).elapsed() < Duration::from_millis(200)
+    }
+
     fn mute_everything(&mut self) {
         let muted = self.shared.snap.lock().unwrap().master.muted;
         self.act(vec![Action::Sound(Cmd::MuteMaster(!muted))]);
@@ -566,6 +590,38 @@ impl Program {
 
     fn inside(&self, (x, y): (f32, f32)) -> bool {
         (0. ..WIDTH).contains(&x) && (0. ..self.view.height()).contains(&y)
+    }
+}
+
+fn mouse() -> POINT {
+    let mut at = POINT::default();
+    unsafe {
+        let _ = GetCursorPos(&mut at);
+    }
+    at
+}
+
+/// Someone may have swapped the buttons of the mouse. Windows asks and presses by the button itself.
+fn swapped() -> bool {
+    unsafe { GetSystemMetrics(SM_SWAPBUTTON) != 0 }
+}
+
+fn main_button_down() -> bool {
+    let button = if swapped() { VK_RBUTTON } else { VK_LBUTTON };
+    unsafe { GetAsyncKeyState(button.0 as i32) < 0 }
+}
+
+/// Presses the main button where the mouse is now. After a quick click it has already been let go, and that must follow,
+/// or Windows goes on as if it were held.
+fn press() {
+    let (down, up) =
+        if swapped() { (MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP) } else { (MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP) };
+    let held = main_button_down();
+    unsafe {
+        mouse_event(down, 0, 0, 0, 0);
+        if !held {
+            mouse_event(up, 0, 0, 0, 0);
+        }
     }
 }
 
@@ -611,10 +667,20 @@ fn open_settings(what: PCWSTR) {
     }
 }
 
+/// Updates, on the page that shows how far it is.
+fn update_here(window: HWND) {
+    update::install(teller(window));
+    open_page(window, Page::News);
+    with(|p| {
+        p.view.step = update::step();
+        p.view.search = if update::busy() { Search::Installing } else { Search::Rest };
+    });
+}
+
 /// Opens the flyout with one of its further pages.
 fn open_page(window: HWND, page: Page) {
     if with(|p| p.open) == Some(false) {
-        with(|p| p.closed = Instant::now() - Duration::from_secs(1));
+        with(|p| (p.closed, p.pressed) = (Instant::now() - Duration::from_secs(1), None));
         toggle(window, None);
     }
     with(|p| {
@@ -626,8 +692,7 @@ fn open_page(window: HWND, page: Page) {
 /// A shortcut can be pressed with the mouse anywhere, so the flyout opens where the tray is, on that screen.
 fn tray_corner() -> POINT {
     unsafe {
-        let mut at = POINT::default();
-        let _ = GetCursorPos(&mut at);
+        let mut at = mouse();
         let mut about = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
         if GetMonitorInfoW(MonitorFromPoint(at, MONITOR_DEFAULTTONEAREST), &mut about).as_bool() {
             at = POINT { x: about.rcMonitor.right - 1, y: about.rcMonitor.bottom - 1 };
@@ -637,19 +702,16 @@ fn tray_corner() -> POINT {
 }
 
 fn toggle(window: HWND, at: Option<POINT>) {
-    let mut point = at.unwrap_or_default();
-    if at.is_none() {
-        unsafe {
-            let _ = GetCursorPos(&mut point);
-        }
-    }
+    let point = at.unwrap_or_else(mouse);
     let opened = with(|p| {
         if p.open {
             p.hide();
             return false;
         }
-        // The click on the tray that closed the flyout must not open it again.
-        if p.closed.elapsed() < Duration::from_millis(300) {
+        // The click on the tray that closed the flyout must not open it again, also when the button was held for a while.
+        let same = p.pressed.take().is_some_and(|at| (at.x - point.x).abs().max((at.y - point.y).abs()) < 40);
+        let since = p.closed.elapsed();
+        if since < Duration::from_millis(300) || same && since < Duration::from_secs(3) {
             return false;
         }
         p.show(point);
@@ -684,18 +746,29 @@ extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: LPARAM) 
         WM_TOGGLE => toggle(window, None),
         WM_NEWS => {
             update::news().into_iter().for_each(hear);
-            with(|p| p.icon());
+            with(|p| {
+                p.icon();
+                p.view.step = update::step();
+                p.dirty |= p.open;
+            });
         }
         WM_TRAY => match tray::heard(w.0, l.0) {
             Some(Heard::Message) => match with(|p| std::mem::replace(&mut p.click, Click::Nothing)) {
-                Some(Click::Update) => update::install(teller(window)),
+                Some(Click::Update) => update_here(window),
                 Some(Click::News) => open_page(window, Page::News),
                 _ => {}
             },
+            // Windows can tell about Enter twice, and the second would close the flyout again.
+            Some(Heard::Open(_)) if low == tray::NIN_KEYSELECT && with(Program::told_twice) == Some(true) => {}
             Some(Heard::Open(at)) => toggle(window, at.map(|(x, y)| POINT { x, y })),
-            Some(Heard::Menu) => {
+            Some(Heard::Menu(at)) => {
                 with(|p| p.hide());
-                match tray::menu(window) {
+                let picked = tray::menu(window, at);
+                if LEAVING.load(Relaxed) {
+                    leave();
+                    return LRESULT(0);
+                }
+                match picked {
                     tray::Pick::Open => toggle(window, None),
                     tray::Pick::Mixer => open_settings(w!("ms-settings:apps-volume")),
                     tray::Pick::Sound => open_settings(w!("ms-settings:sound")),
@@ -706,7 +779,7 @@ extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: LPARAM) 
                         with(|p| p.view.search = Search::Looking);
                         update::look_now(teller(window));
                     }
-                    tray::Pick::Update => update::install(teller(window)),
+                    tray::Pick::Update => update_here(window),
                     tray::Pick::New => open_page(window, Page::News),
                     tray::Pick::Quit => leave(),
                     tray::Pick::None => {}
@@ -762,7 +835,7 @@ extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: LPARAM) 
                 if outside == Some(true) {
                     // The clear part around the flyout: pass the click on to what is under it.
                     let _ = ShowWindow(window, SW_HIDE);
-                    mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0);
+                    press();
                 } else {
                     SetCapture(window);
                 }
@@ -815,6 +888,20 @@ extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: LPARAM) 
                 p.tray.forget();
                 p.icon();
             });
+        }
+        // Its place may be on a screen that is gone.
+        WM_DISPLAYCHANGE => {
+            with(|p| {
+                p.hide();
+                p.tray.forget();
+                p.icon();
+            });
+        }
+        WM_TIMER if w.0 == tray::AGAIN => {
+            unsafe {
+                let _ = KillTimer(Some(window), tray::AGAIN);
+            }
+            with(|p| p.icon());
         }
         WM_DESTROY => leave(),
         _ if message == tray::taskbar_restarted() => {

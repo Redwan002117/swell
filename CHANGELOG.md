@@ -3,6 +3,22 @@
 What is under a version here becomes the text of its release and its part of https://swell.bohuvuj.com/changelog. So it is written
 for those who use Swell: what they will notice, in plain words. After a change run `node tools/changelog.mjs`.
 
+## 0.2.7 - 2026-12-30
+
+### Added
+
+- **See how far an update is.** The page with the changes now says what Swell is doing: how much is downloaded, and for how long it has been checking the new version. Updating from the menu or from the message opens that page too.
+
+### Fixed
+
+- **An update no longer gets stuck at "Updating".** Opening the menu of the icon at that moment kept the old version running, and the update was taken back. The menu now closes, and an old version that still doesn't end is ended.
+- **The icon keeps showing the volume.** When the taskbar was started again, or the graphics driver had a problem, the icon could stay as it was. It also gets another try when the taskbar is too busy right after you sign in.
+- **Only one Swell.** Started several times at the same moment, it could run more than once.
+- **Holding the button on the icon** a little longer closed Swell and opened it again at once. Now it stays closed.
+- **The menu opens at the icon** when you ask for it with the keyboard, not where the mouse is.
+- **Swapped mouse buttons.** A click next to Swell now closes it for left-handed people too, and a very quick click there no longer leaves the button pressed.
+- **After no internet** Swell looks for updates again in ten minutes, not in six hours.
+
 ## 0.2.6 - 2026-12-30
 
 ### Added

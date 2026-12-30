@@ -106,12 +106,12 @@ pub fn start(remember: bool, changed: impl Fn() + Send + 'static) -> (Sender<Cmd
             }
             let changed: Arc<dyn Fn()> = Arc::new(changed);
             // Right after signing in, the sound of Windows may not be ready yet.
-            for _ in 0..30 {
+            for tries in 0.. {
                 match Worker::new(back.clone(), out.clone(), remember, changed.clone()) {
                     Ok(mut worker) => return worker.run(rx),
                     Err(error) => eprintln!("sound: {error}"),
                 }
-                std::thread::sleep(Duration::from_secs(2));
+                std::thread::sleep(Duration::from_secs(if tries < 30 { 2 } else { 30 }));
             }
         })
         .expect("a thread");
@@ -250,6 +250,8 @@ impl Worker {
                 match cmd {
                     Cmd::Show => {
                         self.visible = true;
+                        // The sound of Windows can start again without a word, and then nothing from before answers.
+                        devices |= self.main.as_ref().is_none_or(|m| unsafe { m.volume.GetMute() }.is_err());
                         self.routes.clear();
                         sessions = true;
                     }

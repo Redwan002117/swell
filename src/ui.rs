@@ -6,6 +6,7 @@ mod page;
 use crate::audio::{App, Cmd, Kind, Level, Peaks, Snap};
 use crate::notes::{Line, Release};
 use crate::settings::{Accent, Change, Look, Settings, Size, Which};
+use crate::update::Step;
 pub use page::{Link, Search, Switch};
 use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
@@ -262,6 +263,10 @@ pub struct View {
     /// A newer version that can be installed.
     pub offer: Option<String>,
     pub search: Search,
+    /// How far the update is that runs now.
+    pub step: Option<Step>,
+    /// Where the light is that runs along the bar while nobody knows how long it takes.
+    light: f32,
     releases: Vec<Release>,
     /// How high each line about a version is, measured when it is first needed.
     tall: HashMap<(usize, usize), f32>,
@@ -299,6 +304,8 @@ impl View {
             settings: Settings::default(),
             offer: None,
             search: Search::Rest,
+            step: None,
+            light: 0.,
             releases: vec![],
             tall: HashMap::new(),
             listening: None,
@@ -498,7 +505,13 @@ impl View {
         p.unclip();
         let used = std::mem::take(&mut self.used);
         self.anim.retain(|id, _| used.contains(id));
-        self.height.moving() || self.scroll.moving() || self.anim.values().any(Spring::moving) || !self.held.is_empty()
+        // The seconds go on even when nothing else moves.
+        let updating = self.page == Page::News && self.search == Search::Installing;
+        updating
+            || self.height.moving()
+            || self.scroll.moving()
+            || self.anim.values().any(Spring::moving)
+            || !self.held.is_empty()
     }
 
     fn hover(&mut self, what: &Hit, dt: f32) -> f32 {
@@ -1216,6 +1229,17 @@ mod tests {
         assert_eq!((v.releases[0].version.as_str(), &v.releases[0].lines[1]), ("9.8.7", &Line::Point("Better sound.".into(), 6)));
         assert!(matches!(&v.press(&Hit::Link(Link::Update))[..], [Action::Link(Link::Update)]));
         assert_eq!(v.search, Search::Installing);
+        // From here on it says what it does.
+        assert_eq!(v.doing(), ("Connecting to GitHub".into(), Some(0.)));
+        v.step = Some(Step::Fetching { got: 0, size: 752_872 });
+        assert_eq!(v.doing(), ("Connecting to GitHub".into(), Some(0.)));
+        v.step = Some(Step::Fetching { got: 376_436, size: 752_872 });
+        assert_eq!(v.doing(), ("Downloading, 367 of 735 KB".into(), Some(0.5)));
+        v.step = Some(Step::Checking(Instant::now()));
+        assert_eq!(v.doing(), ("Checking that the new version starts".into(), None));
+        v.step = Some(Step::Checking(Instant::now() - Duration::from_secs(7)));
+        assert_eq!(v.doing(), ("Checking that it starts, 7 s so far".into(), None));
+        draw(&mut v);
         v.key(Key::Escape);
         assert_eq!(v.page(), Page::Settings);
         v.key(Key::Escape);
@@ -1260,6 +1284,90 @@ mod tests {
         for light in [false, true] {
             assert!(theme(light, None, true).glass.3 < 1.);
             assert_eq!(theme(light, None, false).glass.3, 1.);
+        }
+    }
+
+    /// Nothing that people or Windows can do in any order may break the view.
+    #[test]
+    fn any_order_of_clicks_keys_and_changes_is_fine() {
+        let mut seed = 7u64;
+        let mut any = move |below: usize| {
+            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            (seed >> 33) as usize % below
+        };
+        let names = [
+            "Music",
+            "Browser",
+            "system",
+            "Zoom",
+            "Game",
+            "Übersetzer \u{1F3B5}",
+            "",
+            "A very long name that fits nowhere at all",
+        ];
+        let mut v = view(vec![app("Music", true)]);
+        for step in 0..60_000 {
+            let (x, y) = (any(420) as f32 - 28., any(760) as f32 - 28.);
+            let actions = match any(16) {
+                0 => {
+                    let mut snap = v.snap.clone();
+                    snap.apps.clear();
+                    for name in names {
+                        if any(2) == 0 {
+                            snap.apps.push(app(name, any(2) == 0));
+                        }
+                    }
+                    if any(4) == 0 {
+                        snap.outputs.clear();
+                        (snap.output, snap.mic) = (None, None);
+                    } else {
+                        let device = Device { id: format!("d{}", any(9)), name: "Speakers".into(), kind: Kind::Calls };
+                        snap.output = (any(3) > 0).then(|| device.clone());
+                        snap.outputs = vec![device; any(9)];
+                    }
+                    v.update(snap);
+                    vec![]
+                }
+                1 => {
+                    v.max_height = 90. + any(700) as f32;
+                    v.motion = any(2) == 0;
+                    vec![]
+                }
+                2 => {
+                    v.turn_to([Page::Mixer, Page::Settings, Page::News][any(3)]);
+                    vec![]
+                }
+                3 => {
+                    v.search = [Search::Rest, Search::Installing, Search::Failed("why".into())][any(3)].clone();
+                    v.step =
+                        [None, Some(Step::Fetching { got: any(9), size: any(5) }), Some(Step::Checking(Instant::now()))][any(3)];
+                    vec![]
+                }
+                4 => {
+                    v.open(v.snap.clone());
+                    vec![]
+                }
+                5 => {
+                    v.left();
+                    vec![]
+                }
+                6 | 7 => v.down(x, y),
+                8 | 9 => v.moved(x, y),
+                10 => {
+                    v.up();
+                    vec![]
+                }
+                11 => v.wheel(any(9) as f32 - 4.),
+                _ => v.key([Key::Next, Key::Back, Key::Less, Key::More, Key::Mute, Key::Press, Key::Route, Key::Escape][any(8)]),
+            };
+            for sound in sounds(actions) {
+                if let Cmd::Master(to) | Cmd::App(_, to) = sound {
+                    assert!((0. ..=1.).contains(&to), "volume {to} in step {step}");
+                }
+            }
+            v.frame(0.001 * any(60) as f32, &Peaks::default(), &mut Blank);
+            assert!(v.height().is_finite() && v.scroll.x.is_finite() && v.overflow.is_finite(), "step {step}");
+            assert!(v.hits.iter().all(|(r, _)| [r.x, r.y, r.w, r.h].iter().all(|n| n.is_finite())), "step {step}");
         }
     }
 }

@@ -336,3 +336,54 @@ installed. Access is denied. (os error 5)"; and "Install on this computer" in th
 **Checked** on Windows 11: a click that waits behind "Quit Swell" kept 0.2.5 running and no longer does. With a test copy that has its own
 folders, window and registry keys: replacing an older copy with Yes and with No, and installing from the settings with more clicks and a
 second install behind it. Format, lint, 28 tests. The settings looked at. **Not checked:** the same on Windows 10, and the published file.
+
+## 2026-12-30 20:30: 0.2.6 released
+
+**Done:** #40 merged into `main` (7863f6b) with a merge commit, release v0.2.6 and the website published together, `preview` brought up to `main`.
+
+**Checked:** format, lint, 28 tests and the one that is usually left out, changelog check. Signed file 752,872 bytes, SHA-256
+b183b50d007d88f71114fd86eb7cebeb34ff6d9f1f0ff9fd31482540f4750a07. Both public downloads are identical to the built files, all six pages
+answer and are the same as in `main`. The owner's PC had updated itself from 0.2.3 to 0.2.5 that afternoon.
+**Not checked:** 0.2.6 on Windows 10, and a running 0.2.5 updating itself to 0.2.6.
+
+## 2026-12-30 21:30: the update stood at "Updating" on the office PC (0.2.7)
+
+**Asked:** how to see the progress, and whether it does anything at all.
+
+**Cause:** it did not any more. The new file was in place, but the old copy never ended and the update was taken back after 20 seconds.
+The same end state came up here every time the menu of the icon was opened during an update; that this also happened on the office PC is
+likely, not proven. 0.2.6 had the same fault.
+
+**Done:** the row shows the download in KB with a bar, then the seconds of the check. The menu closes when Swell leaves, and a copy that
+doesn't end within 4 seconds is ended. Shorter texts for a failed update, which were cut off.
+Files: `src/update.rs`, `src/main.rs`, `src/ui.rs`, `src/ui/page.rs`, changelog and site.
+
+**Checked (Windows 11, test copies, own update server):** menu open: 0.2.6 stuck, 0.2.7 updates; frozen old copy ended after 4 seconds;
+slow check and broken download looked at in pictures; 28 tests, lint, format. **Not checked:** Windows 10, and the real published file.
+
+## 2026-12-30 22:00: more tests for 0.2.7, also without Smooth
+
+**Asked:** more tests, find and solve bugs, also on the regular Windows taskbar and in any circumstances, stay below 820 KB.
+
+**Found by a test and fixed:** the icon stood still after the taskbar announced itself again; 4 starts at once left 3 copies; the menu by
+keyboard opened at the mouse; holding the button on the icon closed and reopened the flyout; a quick click beside the flyout could leave
+the button held; one unreadable entry hid all later ones among the hidden apps. The icon now also survives a failed drawing.
+**Found by reading and changed, not provable here:** the sound service of Windows starting again, Enter told twice, the size of the icon after
+another scale, a screen that goes away, another look for updates after 10 minutes without an answer.
+Files: `src/main.rs`, `src/tray.rs`, `src/audio.rs`, `src/settings.rs`, `src/update.rs`, `src/ui.rs` (new test with 60,000 random steps).
+
+**Checked on Windows 11:** Windows taskbar hidden and always visible: open, close, menu, middle click, Enter, Space, menu key; second screen
+at negative places; swapped buttons; 160 taps and 12,688 new icons without a leak; closed 0 %, open 0.5 % of a core; damaged settings; ending in
+any moment; updating plain, with the menu open, with 3 more starts, in a locked folder. 29 tests, lint, format. Program 753,152 bytes (735.5 KB) before signing.
+The tests had muted the sound and moved Spotify to 50 %; both were put back, and Smooth was started again.
+**Not checked:** Windows 10 (the laptop was off), another scale for real, a real restart of the sound service.
+
+## 2026-12-30 23:40: 0.2.7 tested on Windows 10
+
+On the laptop (Windows 10, build 19045), beside the installed 0.2.5, with a debug build of the same code. No program code changed.
+
+**With Smooth and on the Windows taskbar, which is on the right side there:** real clicks open and close it, holding the button closes it
+and it stays closed, a click elsewhere closes it, right click opens the menu at the icon. The flyout stands beside the taskbar.
+**Also:** a new taskbar, 4 starts at once leave one copy, 60 taps without a leak, 0 % while closed, ending with the menu open.
+**Updating** from an own test server to a newer test version, plain and with the menu open (what kept the old version running before): both work.
+Test files, task and settings removed; Smooth and the taskbar setting are as before. Not checked: the real published update, another scale.

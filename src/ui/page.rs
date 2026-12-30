@@ -331,11 +331,43 @@ impl View {
     }
 
     /// What Swell knows about updates, and the button beside it.
+    /// What the update is doing, and how much of it has arrived. Nobody knows how long the check takes.
+    pub(super) fn doing(&self) -> (String, Option<f32>) {
+        let kb = |n: usize| n / 1024;
+        match self.step {
+            None | Some(Step::Fetching { got: 0, .. }) => ("Connecting to GitHub".into(), Some(0.)),
+            Some(Step::Fetching { got, size }) => {
+                (format!("Downloading, {} of {} KB", kb(got), kb(size)), Some(got as f32 / size.max(1) as f32))
+            }
+            Some(Step::Checking(since)) => match since.elapsed().as_secs() {
+                0..3 => ("Checking that the new version starts".into(), None),
+                n => (format!("Checking that it starts, {n} s so far"), None),
+            },
+        }
+    }
+
+    fn bar(&mut self, p: &mut dyn Painter, r: Rect, a: f32, dt: f32) {
+        let t = self.theme;
+        let part = self.doing().1;
+        let full = self.glide("update bar".into(), part.unwrap_or(1.), 0., dt, 20.).clamp(0., 1.);
+        p.fill(r, 1.5, t.quiet.fade(0.25 * a));
+        // Dimmed while a light runs along it.
+        let dim = self.glide("update light".into(), part.is_none() as u8 as f32, 0., dt, 20.);
+        p.fill(rect(r.x, r.y, r.w * full, r.h), 1.5, t.accent.fade((1. - 0.6 * dim) * a));
+        if self.motion && part.is_none() {
+            self.light = (self.light + dt / 1.3).fract();
+            let (from, to) = (self.light * 1.35 - 0.35, self.light * 1.35);
+            let (from, to) = (from.max(0.), to.min(1.));
+            p.fill(rect(r.x + r.w * from, r.y, r.w * (to - from).max(0.), r.h), 1.5, t.accent.fade(dim * a));
+        }
+    }
+
     fn search_row(&mut self, p: &mut dyn Painter, r: Rect, a: f32, dt: f32) {
         let t = self.theme;
         let own = env!("CARGO_PKG_VERSION");
         let (title, text, button) = match (&self.search, &self.offer) {
-            (Search::Installing, _) => ("Updating".into(), "Swell comes back in a few seconds".into(), None),
+            (Search::Installing, Some(version)) => (format!("Updating to {version}"), self.doing().0, None),
+            (Search::Installing, None) => ("Updating".into(), self.doing().0, None),
             (Search::Looking, _) => ("Looking for updates".into(), "This takes a moment".into(), None),
             (Search::Failed(why), _) => ("The update did not work".into(), why.clone(), Some("Try again")),
             (_, Some(version)) => (format!("Swell {version} is here"), format!("You have {own}"), Some("Update")),
@@ -349,6 +381,9 @@ impl View {
         let words = rect(r.x + 16., r.y, r.w - if button.is_some() { 126. } else { 32. }, r.h);
         p.text(&title, Font::Title, Align::Left, rect(words.x, r.y + 11., words.w, 20.), t.text.fade(a));
         p.text(&text, Font::Small, Align::Left, rect(words.x, r.y + 31., words.w, 17.), t.quiet.fade(a));
+        if self.search == Search::Installing {
+            self.bar(p, rect(words.x, r.y + r.h - 8., words.w, 3.), a, dt);
+        }
         if let Some(name) = button {
             let hit = Hit::Link(Link::Update);
             let hover = self.hover(&hit, dt);

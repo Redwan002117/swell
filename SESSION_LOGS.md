@@ -336,3 +336,12 @@ installed. Access is denied. (os error 5)"; and "Install on this computer" in th
 **Checked** on Windows 11: a click that waits behind "Quit Swell" kept 0.2.5 running and no longer does. With a test copy that has its own
 folders, window and registry keys: replacing an older copy with Yes and with No, and installing from the settings with more clicks and a
 second install behind it. Format, lint, 28 tests. The settings looked at. **Not checked:** the same on Windows 10, and the published file.
+
+## 2026-12-30 20:30: 0.2.6 released
+
+**Done:** #40 merged into `main` (7863f6b) with a merge commit, release v0.2.6 and the website published together, `preview` brought up to `main`.
+
+**Checked:** format, lint, 28 tests and the one that is usually left out, changelog check. Signed file 752,872 bytes, SHA-256
+b183b50d007d88f71114fd86eb7cebeb34ff6d9f1f0ff9fd31482540f4750a07. Both public downloads are identical to the built files, all six pages
+answer and are the same as in `main`. The owner's PC had updated itself from 0.2.3 to 0.2.5 that afternoon.
+**Not checked:** 0.2.6 on Windows 10, and a running 0.2.5 updating itself to 0.2.6.

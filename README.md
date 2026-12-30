@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/Redwan002117/swell/releases/latest"><img src="https://img.shields.io/github/v/release/Redwan002117/swell?label=version&color=2f62dd" alt="Newest version"></a>
-  <a href="https://github.com/Redwan002117/swell/releases"><img src="https://img.shields.io/github/downloads/Redwan002117/swell/total?label=downloads&color=2f62dd" alt="Number of downloads"></a>
+  <a href="https://github.com/Redwan002117/swell/releases"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fswell.bohuvuj.com%2Fapi%2Fnumbers&query=%24.downloads&label=downloads&color=2f62dd" alt="Number of downloads"></a>
 </p>
 
 <p align="center">
@@ -20,6 +20,14 @@
 
 Click its icon in the tray and every app that makes sound is there: turn one down, mute it, or send it to another output.
 
+<table>
+  <tr>
+    <td width="33%" valign="top"><a href="https://swell.bohuvuj.com/features#volume"><img src="docs/lift.webp" width="100%" alt="Moving picture: four columns, one for each app. The game goes down, the call goes up"></a><br><b>A volume for each app</b><br>The game down, the call up.</td>
+    <td width="33%" valign="top"><a href="https://swell.bohuvuj.com/features#output"><img src="docs/balls.webp" width="100%" alt="Moving picture: a marble run that sends the blue ball to the speakers and the green one to the headphones"></a><br><b>An output for each app</b><br>Music here, the call there.</td>
+    <td width="33%" valign="top"><a href="https://swell.bohuvuj.com/features#memory"><img src="docs/again.webp" width="100%" alt="Moving picture: a game controller made of clay that is too loud every morning, until Swell remembers its volume"></a><br><b>It remembers</b><br>Turn an app down once.</td>
+  </tr>
+</table>
+
 <img align="right" src="docs/flyout.png" width="300" alt="The mixer of Swell on Windows 11, with a row for each app">
 
 - **A volume for each app**, with its own icon and name.
@@ -33,6 +41,8 @@ Click its icon in the tray and every app that makes sound is there: turn one dow
 - **Small.** One file written in Rust, no installer, no account, no tracking.
 - **Quiet.** It uses no processor time while it is closed.
 
+[Everything it does, in detail](https://swell.bohuvuj.com/features)
+
 <br clear="right">
 
 ## Get it
@@ -40,6 +50,7 @@ Click its icon in the tray and every app that makes sound is there: turn one dow
 [Download `swell.exe`](https://github.com/Redwan002117/swell/releases/latest/download/swell.exe) and start it. It offers to
 install itself: a copy goes to your programs, Swell appears in the Start menu and starts with Windows, and you can delete the
 download. No administrator is needed. Windows removes it again under Settings, Apps, Installed apps.
+[Every step, and answers to questions](https://swell.bohuvuj.com/download)
 
 Prefer a single file? Choose No and keep the file where it is. "Install on this computer" in the menu does the rest later.
 
@@ -71,27 +82,30 @@ the notes of [the release](https://github.com/Redwan002117/swell/releases/latest
 
 ### Settings
 
-<img align="right" src="site/changelog/0.2.2.png" width="230" alt="The settings of Swell in the light theme">
-
-| Part | What you can choose |
-| --- | --- |
-| General | Start with Windows, remember the volume of each app, look for updates |
-| Look | Light, dark or the same as Windows; the size; the colour |
-| Shortcuts | Keys that open Swell or mute everything |
-| Apps in the list | Hide an app, or bring it back |
-
-You can choose two shortcuts that work in every program: one opens the mixer, one mutes everything. They need
-<kbd>Ctrl</kbd>, <kbd>Alt</kbd> or <kbd>Win</kbd>. Swell says so if another program already has them.
-
-<br clear="right">
+<table>
+  <tr>
+    <td width="250"><img src="site/changelog/0.2.2.png" width="230" alt="The settings of Swell in the light theme"></td>
+    <td valign="top">
+      <b>General</b><br>Start with Windows, remember the volume of each app, look for updates.<br><br>
+      <b>Look</b><br>Light, dark or the same as Windows. Three sizes, seven colours.<br><br>
+      <b>Shortcuts</b><br>Two that work in every program: one opens the mixer, one mutes everything. They need <kbd>Ctrl</kbd>, <kbd>Alt</kbd> or <kbd>Win</kbd>, and Swell says so if another program already has them.<br><br>
+      <b>Apps in the list</b><br>Hide an app, or bring it back.
+    </td>
+  </tr>
+</table>
 
 The icon is a small picture of the volume: its bars grow with it, and a line through them means muted.
 
-**Updates.** Every six hours Swell asks GitHub for a newer version and tells you once if there is one. Nothing is installed
-until you click. Then it is back within a few seconds, and if the new version does not start, the old one returns by itself.
-Only files signed with our key are accepted. "Look for updates by itself" in the settings turns this off, and
-"See what is new" in the tray menu shows the [changes](https://swell.bohuvuj.com/changelog) first. Version 0.1.0 could not
-do this yet, so download once more if you have it.
+### Updates
+
+- **By itself.** Every six hours Swell asks GitHub for a newer version and tells you once if there is one. "Look for updates by
+  itself" in the settings turns this off.
+- **Right now.** Click "Look for updates now", in the settings or in the tray menu.
+- **You decide.** Nothing is installed until you click. "See what is new" in the tray menu shows the
+  [changes](https://swell.bohuvuj.com/changelog) first.
+- **Safe.** Only files signed with our key are accepted. Swell is back within a few seconds, and if the new version does not
+  start, the old one returns by itself.
+- **From 0.1.0:** that version could not update itself yet, so download Swell once more.
 
 ## Build it
 
@@ -130,8 +144,9 @@ The program is `target\release\swell.exe`. It runs by itself: there is nothing e
 | `src/tray.rs` | Tray icon, its menu and starting with Windows |
 | `src/memory.rs` | The volumes it remembers |
 | `src/main.rs` | The window |
-| `CHANGELOG.md` | What changed in each version. `node tools/changelog.mjs` makes the page for the website from it, and the page of the film |
-| `site/` | The website |
+| `CHANGELOG.md` | What changed in each version. `node tools/changelog.mjs` makes the page for the website from it |
+| `site/` | The website. The same command makes every page except the front page |
+| `tools/pages/` | The text of the pages What it does, Get it and Take part |
 
 ## Help out
 

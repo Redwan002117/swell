@@ -275,9 +275,12 @@ another sign than the arrow.
 - Versions up to 0.2.3 read at most 4096 bytes of `swell.update`. `tools/release.ps1` cuts the notes so that it stays below.
 - Development copies shared the window name and the registry with the installed Swell. They have their own now
   (`Software\Swell Dev`), so both can run at once.
+- The program is 33 KB bigger, about 850 KB, so the website says 850 instead of 820. Built for size it would be 743 KB, but a
+  short measurement could not show that it stays as fast, so that is not used.
 
 **Files:** `src/notes.rs`, `src/ui.rs`, `src/ui/page.rs`, `src/draw.rs`, `src/main.rs`, `src/tray.rs`, `src/update.rs`,
 `src/settings.rs`, `src/memory.rs`, `assets/test.*`, `tools/release.ps1`, `tools/changelog.mjs`, `README.md`, `SECURITY.md`, `CHANGELOG.md`, `site/`, `tools/pages/`.
 
 **Checked** on Windows 11, dark and light: every state of the page against a test address that offered 9.8.7 (look, found, updating, failed,
-back), keyboard, wheel, the end of the list, the real GitHub. **Not checked:** Windows 10, `tools/release.ps1` with the real key, and the message after an update.
+back), keyboard, wheel, the end of the list, the real GitHub. On Windows 10 (22H2, the laptop): the same states, scrolling, the settings,
+and the message after an update with its click. **Not checked:** `tools/release.ps1` with the real key.

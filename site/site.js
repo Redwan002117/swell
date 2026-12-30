@@ -105,3 +105,11 @@ fetch('api/numbers').then(answer => answer.ok ? answer.json() : {}).then(numbers
   for (const el of facts.querySelectorAll('[data-w]')) el.textContent = word[el.dataset.w][+(numbers[el.dataset.w] !== 1)];
   facts.hidden = !facts.children.length;
 }).catch(() => {});
+
+// The film: one large button to start it. After that the player's own controls take over.
+{
+  const film = document.querySelector('.film video'), play = document.querySelector('.play');
+  play.hidden = false;
+  play.onclick = () => { film.play(); film.focus() };
+  film.addEventListener('play', () => { play.hidden = true });
+}

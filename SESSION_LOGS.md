@@ -215,3 +215,15 @@ computer. **Cause:** Swell asks for the newer format of tray messages and Window
 sending the old one, which Swell ignored. Why Smooth does so there is not known. **Fix:** `tray::heard` reads both formats, and counts
 one click once. **Files:** `src/tray.rs`, `src/main.rs`, `CHANGELOG.md`, the changelog page. **Checked:** fmt, clippy, 24 tests; real
 clicks on the laptop: 0.2.2 ignored all, the new build opened and closed the mixer and opened the menu.
+
+**Released 0.2.3 (2026-12-30):** release v0.2.3 is live, signed, with its update file.
+
+## 2026-12-30: The film on the website and in the README
+
+**Asked for:** use the product film "Meet Swell" as the promo video on GitHub and the landing page. **Done:** a film section under
+the first screen of `site/index.html` with a play button, captions and the note that the voice is made by a computer; the video
+(1280 by 720, 9.8 MB) loads only after a click; `media-src 'self'` in the security rules; a picture in `README.md` that links to
+the film, because GitHub shows no player for a video in the repository. **Files:** `site/index.html`, `site/site.css`,
+`site/site.js`, `site/vercel.json`, `site/film/`, `site/changelog/index.html` (security rules only), `docs/film.jpg`, `README.md`.
+**Checked:** plays at 1280 and 375 pixels wide, 12 captions, nothing wider than the screen, fmt, clippy, 24 tests, changelog check.
+**Source:** `C:\Dev\swell-video`.

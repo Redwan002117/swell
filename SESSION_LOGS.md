@@ -388,7 +388,7 @@ and it stays closed, a click elsewhere closes it, right click opens the menu at 
 **Updating** from an own test server to a newer test version, plain and with the menu open (what kept the old version running before): both work.
 Test files, task and settings removed; Smooth and the taskbar setting are as before. Not checked: the real published update, another scale.
 
-## 2026-12-31 00:10: 0.2.7 released
+## 2026-12-30, late evening: 0.2.7 released
 
 Release pull request 45, `main` at 7d693e8, tag v0.2.7, website published. `swell.exe` has 761,576 bytes (743.7 KB), SHA-256
 fd5ccfc6a47c4d243d06979505c041107232ff841ac1078c7eca4d7184f82aaa, signed with the same certificate as 0.2.6.
@@ -396,7 +396,7 @@ fd5ccfc6a47c4d243d06979505c041107232ff841ac1078c7eca4d7184f82aaa, signed with th
 address, accepts its signature and shows what changed. 30 tests, lint and format pass.
 **Not checked:** pressing Update on an installed Swell with the public file. The owner's three computers still have 0.2.5.
 
-## 2026-12-31: installing 0.2.7, every way
+## 2026-12-30, late evening: installing 0.2.7, every way
 
 **Asked:** does "Install on this computer" work properly. Tested on Windows 11 with the code of v0.2.7 (and v0.2.6 as the older one), built with
 its own names for window, settings and startup entry, in a user folder with spaces, "&" and "Ü" in its name.

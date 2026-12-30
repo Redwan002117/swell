@@ -254,3 +254,5 @@ in the console when play was followed at once by pause. **Files:** `site/index.h
 `site/clips/`, `site/features/`, `site/download/`, `site/contribute/`, `tools/changelog.mjs`, `tools/pages/`, `docs/`, `README.md`.
 **Checked:** all six pages at 320 to 1280 pixels wide, the bubble with a mouse wheel at 1280 and 375, with less motion, with the security
 rules of the real host, no errors in the console, fmt, clippy, 24 tests, changelog check.
+**Also (download count):** the badge in the README said 37, the website 20. The badge counted `swell.update` too, the small file that
+Swell reads to look for updates. It now takes the number of the website, which counts only `swell.exe`.

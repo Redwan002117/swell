@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/Redwan002117/swell/releases/latest"><img src="https://img.shields.io/github/v/release/Redwan002117/swell?label=version&color=2f62dd" alt="Newest version"></a>
-  <a href="https://github.com/Redwan002117/swell/releases"><img src="https://img.shields.io/github/downloads/Redwan002117/swell/total?label=downloads&color=2f62dd" alt="Number of downloads"></a>
+  <a href="https://github.com/Redwan002117/swell/releases"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fswell.bohuvuj.com%2Fapi%2Fnumbers&query=%24.downloads&label=downloads&color=2f62dd" alt="Number of downloads"></a>
 </p>
 
 <p align="center">

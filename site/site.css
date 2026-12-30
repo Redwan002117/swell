@@ -36,7 +36,7 @@ nav a.link { color: var(--ink); text-decoration: none; font-weight: 500; padding
 nav .btn { min-height: 44px; padding: 0 18px; border-radius: 16px; font-size: 1rem }
 .btn.plain { color: var(--ink) }
 
-.hero { display: grid; grid-template-columns: minmax(0,1.12fr) minmax(0,400px); gap: 64px; align-items: center; padding: 72px 0 72px }
+.hero { display: grid; grid-template-columns: minmax(0,1.12fr) minmax(0,400px); gap: 64px; align-items: start; padding: 72px 0 72px } .hero > div:first-child { padding-top: 52px }
 .hero p.lead { font-size: 1.25rem; line-height: 1.5; max-width: 33em; margin: 24px 0 32px; color: #33405f }
 .acts { display: flex; flex-wrap: wrap; gap: 12px } .hero .free { display: block; margin-top: 20px; font-size: .9375rem; color: var(--soft) }
 
@@ -105,10 +105,38 @@ footer { padding: 40px 0 32px }
 .foot nav a { color: var(--soft); text-decoration: none; min-height: 40px; display: inline-flex; align-items: center; overflow-wrap: anywhere }
 .foot .end { grid-column: 1 / -1; max-width: none; border-top: 1px solid var(--line); padding-top: 20px; font-size: .9375rem }
 @media (hover:hover) and (pointer:fine) { .btn:hover { transform: translateY(-1px) } .who:hover { transform: translateY(-3px) } nav a.link:hover { background: rgba(255,255,255,.7) } .facts a:hover { background: #fff } .foot nav a:hover { color: var(--ink); text-decoration: underline } .outs button:hover:not([aria-pressed=true]), .row button:hover { background: rgba(20,40,90,.1) } }
-@media (max-width: 940px) { .hero { grid-template-columns: minmax(0,1fr); gap: 48px; padding: 48px 0 64px } .fly { max-width: 440px; width: 100%; margin-inline: auto } .a,.b { grid-column: 1 / -1 } .foot { grid-template-columns: repeat(3, minmax(0,1fr)); gap: 28px 24px } .about { grid-column: 1 / -1 } }
+@media (max-width: 940px) { .hero > div:first-child { padding-top: 0 } .hero { grid-template-columns: minmax(0,1fr); gap: 48px; padding: 48px 0 64px } .fly { max-width: 440px; width: 100%; margin-inline: auto } .a,.b { grid-column: 1 / -1 } .foot { grid-template-columns: repeat(3, minmax(0,1fr)); gap: 28px 24px } .about { grid-column: 1 / -1 } }
 @media (max-width: 680px) { .demo text { font-size: 19px } .two, .three, .people, .build { grid-template-columns: minmax(0,1fr) } .foot { grid-template-columns: repeat(2, minmax(0,1fr)); padding: 24px 22px } .foot nav:last-of-type { grid-column: 1 / -1 } .foot nav a { min-height: 44px } .nums { grid-template-columns: minmax(0,1fr) } section { padding: 48px 0 } .card { padding: 22px } .hero .btn { flex: 1 1 100% } }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto } *, *::before { transition-duration: .01ms !important } }
 .tile .words { min-width: 0 }
+
+/* Make the mixer yours, and hear it. */
+.yours { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 14px }
+.dots { display: flex } .dots button, .theme { width: 42px; height: 44px; border: 0; background: none; padding: 0; display: grid; place-items: center; cursor: pointer; border-radius: 14px; color: var(--ink) }
+.dots button::before { content: ''; width: 24px; height: 24px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px rgba(16,26,51,.14); transition: transform .2s var(--out), box-shadow .2s ease }
+.dots [aria-pressed=true]::before { transform: scale(1.08); box-shadow: 0 0 0 3px #fff, 0 0 0 5px var(--ink) }
+.theme[aria-pressed=true] { background: var(--ink); color: #fff }
+.listen { display: flex; width: 100%; margin-top: 8px } .listen[aria-pressed=true] { background: var(--ink); color: #fff; border-color: var(--ink) }
+.dark { --ink: #f2f6ff; --soft: #b3c0dc; --tile: rgba(255,255,255,.09); color: var(--ink); background: linear-gradient(180deg, #232c43, #1a2135); border-color: rgba(255,255,255,.14); box-shadow: inset 0 1px 0 rgba(255,255,255,.14), 0 24px 56px -24px rgba(16,26,60,.7) }
+.dark .fill { filter: brightness(.6) saturate(1.25) } .dark .level { background: rgba(255,255,255,.2) } .dark .row small { color: #dbe4fa } .dark .disc, .dark .outs button[aria-pressed=true] { color: #101a33 }
+.fly.small { padding: 0; margin-top: 18px; max-width: 460px } kbd { transition: transform .12s var(--out), background .12s ease } kbd.on { background: var(--accent); border-color: #4a78dc; transform: translateY(1px) }
+.d { display: grid; grid-template-columns: minmax(0,440px) minmax(0,1fr); gap: 0 56px; align-items: center } .d > h3, .d > p, .d > .fly { grid-column: 1 } .d > .keys { grid-column: 2; grid-row: 1 / 4; margin: 0 }
+.who-loud { cursor: pointer; outline: none } .who-loud:focus-visible rect:first-child { stroke: var(--blue); stroke-width: 3; opacity: .5 } .who-loud .ico { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round } .who-loud .vol { transition: opacity .2s ease } .who-loud.off .vol { opacity: .3 }
+
+/* The film */
+#film { padding-top: 24px } #film .head { margin-bottom: 28px }
+.intro.film-top { padding: 36px 0 24px; text-align: center } .intro.film-top p { margin: 10px auto 0 } .film-top + .film { max-width: max(680px, calc((100vh - 262px) * 1.777)); margin-inline: auto }
+.chapters { list-style: none; padding: 0; margin-top: 20px; display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 12px } .chapters li + li { margin: 0 }
+.chapters button { display: flex; flex-direction: column; justify-content: flex-start; width: 100%; height: 100%; text-align: left; border-radius: 20px; padding: 16px 18px; font: 400 .9375rem/1.45 var(--body); color: var(--soft); cursor: pointer; transition: transform .2s var(--out), background .2s ease }
+.chapters b { display: block; margin: 2px 0 4px; font: 650 1.0625rem/1.3 var(--display); color: var(--ink) } .chapters time { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--blue) }
+.chapters [aria-current] { background: #d5e2ff; border-color: #a9c3fb } .chapters button:active { transform: scale(.985) }
+.next { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px 40px; border-radius: 28px; padding: 28px; margin: 48px 0 24px } .next p { color: var(--soft); margin-top: 6px }
+.film { position: relative; border-radius: 32px; padding: 10px }
+.film video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: 23px; background: #dfe9ff }
+.play { position: absolute; inset: 0; margin: auto; width: 92px; height: 92px; border-radius: 50%; border: 1px solid #2450bd; color: #fff; cursor: pointer; display: grid; place-items: center; background: linear-gradient(180deg, #5d8bf5, #2f62dd 62%, #2a58cb); box-shadow: inset 0 1px 0 rgba(255,255,255,.6), 0 18px 40px -12px rgba(47,98,221,.8); transition: transform .16s var(--out) }
+.play[hidden], .hear[hidden] { display: none } .hear { position: absolute; top: 26px; right: 26px; gap: 8px; min-height: 48px; padding: 0 18px; border-radius: 16px; font-size: 1rem; background: rgba(255,255,255,.92) } .play svg { width: 42px; height: 42px; fill: currentColor } .play:active { transform: scale(.96) }
+@media (hover:hover) and (pointer:fine) { .play:hover { transform: scale(1.04) } }
+@media (max-width: 680px) { #film { padding-top: 8px } .film { border-radius: 24px; padding: 6px } .film video { border-radius: 19px } .hear { top: 14px; right: 14px; min-height: 44px; padding: 0 14px; font-size: .9375rem } .play { width: 68px; height: 68px } .play svg { width: 32px; height: 32px } }
 
 /* The changelog: a page without the moving sky. */
 .calm { background: radial-gradient(60rem 34rem at 88% -6rem, #cfe0ff, transparent 70%), radial-gradient(46rem 30rem at -4% 14rem, #dcefff, transparent 70%), radial-gradient(50rem 34rem at 70% 60rem, #e8e2ff, transparent 72%), #eef4ff }
@@ -123,6 +151,7 @@ nav a.link[aria-current] { background: rgba(110,155,248,.2) }
 .parts { display: grid; gap: 16px } .parts section { padding: 26px 28px } .parts li b { color: var(--ink); font-weight: 600 } .parts li + li { margin-top: 10px }
 .shown { display: grid; grid-template-columns: minmax(0,1fr) 300px; gap: 28px; align-items: start } .shown img { width: 100%; height: auto; border-radius: 24px; box-shadow: 0 24px 56px -24px rgba(34,62,140,.5) }
 @media (hover:hover) and (pointer:fine) { .jump a:hover { background: #fff } }
-@media (max-width: 940px) { .shown { grid-template-columns: minmax(0,1fr) } .shown img { max-width: 320px; margin-inline: auto } }
+@media (max-width: 940px) { .d { grid-template-columns: minmax(0,1fr) } .d > .keys { grid-column: 1; grid-row: auto; margin-top: 24px } .fly.small { margin-inline: 0 } .chapters { grid-template-columns: repeat(2, minmax(0,1fr)) } .shown { grid-template-columns: minmax(0,1fr) } .shown img { max-width: 320px; margin-inline: auto } }
 @media (max-width: 680px) { .intro { padding: 48px 0 24px } .ver { grid-template-columns: minmax(0,1fr); padding: 40px 0 } .when { position: static; flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 4px 16px } .when p, .when .btn, .when .on { margin-top: 0 } .parts section { padding: 22px } }
-@media (max-width: 800px) { nav a.link:not([href="/changelog"]) { display: none } }
+@media (max-width: 920px) { nav a.link:not([href="/changelog"]):not([href="/film"]) { display: none } nav a.link { padding: 0 10px } }
+@media (max-width: 480px) { nav a.link[href="/changelog"] { display: none } }

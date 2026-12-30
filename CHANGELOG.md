@@ -3,6 +3,17 @@
 What is under a version here becomes the text of its release and its part of https://swell.bohuvuj.com/changelog. So it is written
 for those who use Swell: what they will notice, in plain words. After a change run `node tools/changelog.mjs`.
 
+## 0.2.8 - 2026-12-31
+
+### Added
+
+- **Easier on slow computers.** Where the pictures can't keep up, without a working graphics driver, or while Windows saves the battery, Swell draws 30 pictures a second instead of 60 and leaves out what only decorates. It looks the same, and it notices all that by itself.
+
+### Fixed
+
+- **Swell comes back after a black screen.** When the graphics driver crashed and Windows started the screen again, Swell's window stayed empty until you started Swell again. Now it draws again right away.
+- **Less work for Windows 10.** Swell no longer asks it for a layer of glass that is never seen there.
+
 ## 0.2.7 - 2026-12-30
 
 ### Added

@@ -62,6 +62,8 @@ pub struct Keys {
 
 #[derive(Clone, PartialEq, Debug)]
 pub struct Settings {
+    /// Not a choice: whether this copy is the installed one.
+    pub installed: bool,
     pub start: bool,
     pub remember: bool,
     pub updates: bool,
@@ -76,6 +78,7 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Self {
+            installed: true,
             start: true,
             remember: true,
             updates: true,
@@ -126,6 +129,7 @@ impl Settings {
             Keys { code, name: name_of(code) }
         };
         Self {
+            installed: crate::install::installed(),
             start: tray::starts_with_windows(),
             remember: tray::remembers(),
             updates: tray::looks_for_updates(),

@@ -1167,6 +1167,21 @@ mod tests {
     }
 
     #[test]
+    fn only_a_copy_that_is_not_installed_offers_it() {
+        let mut v = view(vec![app("Music", true)]);
+        v.press(&Hit::Settings);
+        assert!(!v.stops().contains(&Hit::Link(Link::Install)));
+        v.settings.installed = false;
+        v.turn_to(Page::Settings);
+        assert!(v.stops().contains(&Hit::Link(Link::Install)));
+        for _ in 0..200 {
+            v.frame(0.016, &Peaks::default(), &mut Blank);
+        }
+        let (x, y) = middle(&v, &Hit::Link(Link::Install));
+        assert!(matches!(&v.down(x, y)[..], [Action::Link(Link::Install)]));
+    }
+
+    #[test]
     fn the_changes_have_a_page_of_their_own() {
         let mut v = view(vec![app("Music", true)]);
         let draw = |v: &mut View| {

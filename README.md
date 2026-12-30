@@ -52,7 +52,7 @@ install itself: a copy goes to your programs, Swell appears in the Start menu an
 download. No administrator is needed. Windows removes it again under Settings, Apps, Installed apps.
 [Every step](https://swell.bohuvuj.com/download) and [answers to questions](https://swell.bohuvuj.com/#questions)
 
-Prefer a single file? Choose No and keep the file where it is. "Install on this computer" in the menu does the rest later.
+Prefer a single file? Choose No and keep the file where it is. "Install on this computer" in the settings and in the menu does the rest later.
 
 The file is signed by Bohuvuj, but with a certificate of our own that Windows does not know, so it may still warn you the
 first time. "More info", then "Run anyway" starts it. Its SHA-256 is in

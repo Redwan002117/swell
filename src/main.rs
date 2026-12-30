@@ -16,6 +16,7 @@ use audio::{Cmd, Shared};
 use draw::{Gfx, MARGIN};
 use settings::{Accent, Change, Keys, Look, SHORTCUTS, Settings};
 use std::cell::RefCell;
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::mpsc::Sender;
 use std::time::{Duration, Instant};
 use tray::Heard;
@@ -38,6 +39,11 @@ const WM_SNAP: u32 = WM_APP + 1;
 const WM_TOGGLE: u32 = WM_APP + 2;
 const WM_TRAY: u32 = WM_APP + 3;
 const WM_NEWS: u32 = WM_APP + 4;
+const WM_INSTALL: u32 = WM_APP + 5;
+
+/// Swell is about to end. Windows hands out the end only after everything else that waits, so a click that was made in the
+/// meantime would open the menu again, and the open menu would keep Swell running.
+static LEAVING: AtomicBool = AtomicBool::new(false);
 
 enum Click {
     Nothing,
@@ -87,6 +93,23 @@ pub fn glass() -> bool {
 fn with<T>(f: impl FnOnce(&mut Program) -> T) -> Option<T> {
     // Windows can call the window again while it is still busy with an earlier call.
     PROGRAM.with(|p| p.try_borrow_mut().ok().and_then(|mut p| p.as_mut().map(f)))
+}
+
+fn leave() {
+    LEAVING.store(true, Relaxed);
+    unsafe { PostQuitMessage(0) }
+}
+
+/// Copying can take some seconds, because a virus scanner looks at the new file first. Clicks don't count until it is done.
+fn install_here() {
+    if LEAVING.swap(true, Relaxed) {
+        return;
+    }
+    with(|p| p.hide());
+    match install::from_menu() {
+        true => leave(),
+        false => LEAVING.store(false, Relaxed),
+    }
 }
 
 fn main() -> Result<()> {
@@ -453,6 +476,10 @@ impl Program {
                 Action::Change(change) => self.changed(change),
                 Action::Link(Link::Update) if update::offered().is_some() => update::install(teller(self.window)),
                 Action::Link(Link::Update) => update::look_now(teller(self.window)),
+                // Not from here, because installing may ask something, and this program is still in use.
+                Action::Link(Link::Install) => unsafe {
+                    let _ = PostMessageW(Some(self.window), WM_INSTALL, WPARAM(0), LPARAM(0));
+                },
                 Action::Link(link) => {
                     self.hide();
                     open_settings(match link {
@@ -563,7 +590,7 @@ fn hear(news: update::News) {
         Here(version) => (format!("Swell {version} is here"), "Click here to update. It takes a few seconds.".into()),
         Newest => ("Swell is up to date".into(), format!("{} is the newest version.", update::Version::own())),
         Silence => ("No answer about updates".into(), "GitHub can't be reached. Try again later.".into()),
-        Installed => return unsafe { PostQuitMessage(0) },
+        Installed => return leave(),
         Failed(why) => ("The update did not work".into(), format!("{why} You still have the version from before.")),
     };
     with(|p| {
@@ -642,6 +669,8 @@ fn toggle(window: HWND, at: Option<POINT>) {
 extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: LPARAM) -> LRESULT {
     let low = (l.0 & 0xFFFF) as u32;
     match message {
+        WM_TRAY | WM_TOGGLE | WM_HOTKEY | WM_INSTALL if LEAVING.load(Relaxed) => {}
+        WM_INSTALL => install_here(),
         WM_SNAP => {
             with(|p| {
                 p.icon();
@@ -671,11 +700,7 @@ extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: LPARAM) 
                     tray::Pick::Mixer => open_settings(w!("ms-settings:apps-volume")),
                     tray::Pick::Sound => open_settings(w!("ms-settings:sound")),
                     tray::Pick::Settings => open_page(window, Page::Settings),
-                    tray::Pick::Install => {
-                        if install::from_menu() {
-                            unsafe { PostQuitMessage(0) }
-                        }
-                    }
+                    tray::Pick::Install => install_here(),
                     tray::Pick::Look => {
                         open_page(window, Page::News);
                         with(|p| p.view.search = Search::Looking);
@@ -683,7 +708,7 @@ extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: LPARAM) 
                     }
                     tray::Pick::Update => update::install(teller(window)),
                     tray::Pick::New => open_page(window, Page::News),
-                    tray::Pick::Quit => unsafe { PostQuitMessage(0) },
+                    tray::Pick::Quit => leave(),
                     tray::Pick::None => {}
                 }
             }
@@ -791,7 +816,7 @@ extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: LPARAM) 
                 p.icon();
             });
         }
-        WM_DESTROY => unsafe { PostQuitMessage(0) },
+        WM_DESTROY => leave(),
         _ if message == tray::taskbar_restarted() => {
             with(|p| {
                 p.tray.add_again();

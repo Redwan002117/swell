@@ -21,6 +21,8 @@ pub enum Switch {
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Link {
+    /// Only while this copy is a file in some folder.
+    Install,
     /// The page with the changes.
     News,
     /// Looks for a newer version, or installs it if there is one.
@@ -143,6 +145,9 @@ impl View {
             y += h + gap;
         };
         add(Part::Title("General"), 24., 4.);
+        if !self.settings.installed {
+            add(Part::Link(Link::Install), ROW, 6.);
+        }
         add(Part::Switch(Switch::Start), ROW, 6.);
         add(Part::Switch(Switch::Remember), ROW, 6.);
         add(Part::Switch(Switch::Updates), ROW, 6.);
@@ -263,6 +268,7 @@ impl View {
                     (Link::News, Some(version)) => format!("Swell {version} is here"),
                     (Link::News, None) => "Updates and what changed".into(),
                     (Link::Update | Link::Web, _) => return,
+                    (Link::Install, _) => "Install on this computer".into(),
                     (Link::Mixer, _) => "Volume mixer of Windows".into(),
                     (Link::Sound, _) => "Sound settings of Windows".into(),
                 };
@@ -272,7 +278,11 @@ impl View {
                 p.text(&name, Font::Body, Align::Left, rect(r.x + 14., r.y, r.w - 60., r.h), t.text.fade(a));
                 let arrow = rect(r.x + r.w - 38., r.y, 28., r.h);
                 // An arrow stays inside Swell, the other sign opens something else.
-                let sign = if *link == Link::News { "\u{E76C}" } else { "\u{E8A7}" };
+                let sign = match link {
+                    Link::News => "\u{E76C}",
+                    Link::Install => "\u{E896}",
+                    _ => "\u{E8A7}",
+                };
                 p.text(sign, Font::GlyphSmall, Align::Center, arrow, t.quiet.fade(a));
                 self.push_within(r, hit.clone(), within);
                 self.ring(p, r, 15., &hit);

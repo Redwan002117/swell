@@ -45,6 +45,11 @@ pub fn who(pid: u32) -> Who {
     me
 }
 
+/// Where that program is, or nothing if Windows doesn't say.
+pub fn path_of(pid: u32) -> String {
+    read(pid).path
+}
+
 fn is_web_view(path: &str) -> bool {
     stem(path).eq_ignore_ascii_case("msedgewebview2")
 }

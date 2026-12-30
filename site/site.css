@@ -110,6 +110,15 @@ footer { padding: 40px 0 32px }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto } *, *::before { transition-duration: .01ms !important } }
 .tile .words { min-width: 0 }
 
+/* The film */
+#film { padding-top: 24px }
+.film { position: relative; border-radius: 32px; padding: 10px }
+.film video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: 23px; background: #dfe9ff }
+.play { position: absolute; inset: 0; margin: auto; width: 92px; height: 92px; border-radius: 50%; border: 1px solid #2450bd; color: #fff; cursor: pointer; display: grid; place-items: center; background: linear-gradient(180deg, #5d8bf5, #2f62dd 62%, #2a58cb); box-shadow: inset 0 1px 0 rgba(255,255,255,.6), 0 18px 40px -12px rgba(47,98,221,.8); transition: transform .16s var(--out) }
+.play[hidden] { display: none } .play svg { width: 42px; height: 42px; fill: currentColor } .play:active { transform: scale(.96) }
+@media (hover:hover) and (pointer:fine) { .play:hover { transform: scale(1.04) } }
+@media (max-width: 680px) { #film { padding-top: 8px } .film { border-radius: 24px; padding: 6px } .film video { border-radius: 19px } .play { width: 68px; height: 68px } .play svg { width: 32px; height: 32px } }
+
 /* The changelog: a page without the moving sky. */
 .calm { background: radial-gradient(60rem 34rem at 88% -6rem, #cfe0ff, transparent 70%), radial-gradient(46rem 30rem at -4% 14rem, #dcefff, transparent 70%), radial-gradient(50rem 34rem at 70% 60rem, #e8e2ff, transparent 72%), #eef4ff }
 nav a.link[aria-current] { background: rgba(110,155,248,.2) }

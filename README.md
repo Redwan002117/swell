@@ -14,6 +14,8 @@
   <a href="https://github.com/Redwan002117/swell/releases"><img src="https://img.shields.io/github/downloads/Redwan002117/swell/total?label=downloads&color=2f62dd" alt="Number of downloads"></a>
 </p>
 
+<p align="center"><a href="https://swell.bohuvuj.com/#film"><img src="docs/film.jpg" width="100%" alt="Watch the film: Meet Swell, 50 seconds with sound"></a></p>
+
 Swell is a small volume mixer for the tray of Windows 10 and 11. Click its icon and every app that makes sound is
 there: turn one down, mute it, or send it to another output.
 

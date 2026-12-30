@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Swell: a volume mixer for the Windows tray</title>
 <meta name="description" content="Set the volume of every app, see which one is making the noise and send it to another output. Free, open source, one 820 KB file.">
@@ -61,6 +61,17 @@
     <p class="cap">Try it: drag a row and watch the sky. This copy makes no sound.</p>
   </div>
 </div>
+
+<section id="film"><div class="wrap">
+  <div class="head"><h2>Meet Swell in 50 seconds</h2><p>What it does, with sound. The voice is made by a computer.</p></div>
+  <div class="film gloss">
+    <video controls playsinline preload="none" width="1280" height="720" poster="film/poster.jpg" aria-label="Meet Swell, a film of 50 seconds">
+      <source src="film/meet-swell.mp4" type="video/mp4">
+      <track kind="captions" src="film/meet-swell.vtt" srclang="en" label="English">
+    </video>
+    <button class="play" type="button" aria-label="Play the film" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.500 5.600v12.800a.8.8 0 0 0 1.200.7l10.200-6.400a.8.8 0 0 0 0-1.400L9.700 4.900a.8.8 0 0 0-1.200.7z"/></svg></button>
+  </div>
+</div></section>
 
 <section id="does"><div class="wrap">
   <div class="head"><h2>One click in the tray, and the whole mix is there</h2><p>It opens over the tray on the screen you are using, and closes when you click anywhere else.</p></div>

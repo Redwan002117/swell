@@ -256,3 +256,6 @@ in the console when play was followed at once by pause. **Files:** `site/index.h
 rules of the real host, no errors in the console, fmt, clippy, 24 tests, changelog check.
 **Also (download count):** the badge in the README said 37, the website 20. The badge counted `swell.update` too, the small file that
 Swell reads to look for updates. It now takes the number of the website, which counts only `swell.exe`.
+**Also (links):** "Download" and "Get Swell" only jumped down the front page. Now "Download" starts the file (on a phone it opens
+`/download`) and "Get Swell" opens `/download`. The star count led to a page that GitHub shows only to people who are signed in; it leads
+to the project now. **Checked:** every link on all six pages, on a computer and a phone.

@@ -6,6 +6,7 @@ mod page;
 use crate::audio::{App, Cmd, Kind, Level, Peaks, Snap};
 use crate::notes::{Line, Release};
 use crate::settings::{Accent, Change, Look, Settings, Size, Which};
+use crate::update::Step;
 pub use page::{Link, Search, Switch};
 use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
@@ -262,6 +263,10 @@ pub struct View {
     /// A newer version that can be installed.
     pub offer: Option<String>,
     pub search: Search,
+    /// How far the update is that runs now.
+    pub step: Option<Step>,
+    /// Where the light is that runs along the bar while nobody knows how long it takes.
+    light: f32,
     releases: Vec<Release>,
     /// How high each line about a version is, measured when it is first needed.
     tall: HashMap<(usize, usize), f32>,
@@ -299,6 +304,8 @@ impl View {
             settings: Settings::default(),
             offer: None,
             search: Search::Rest,
+            step: None,
+            light: 0.,
             releases: vec![],
             tall: HashMap::new(),
             listening: None,
@@ -498,7 +505,13 @@ impl View {
         p.unclip();
         let used = std::mem::take(&mut self.used);
         self.anim.retain(|id, _| used.contains(id));
-        self.height.moving() || self.scroll.moving() || self.anim.values().any(Spring::moving) || !self.held.is_empty()
+        // The seconds go on even when nothing else moves.
+        let updating = self.page == Page::News && self.search == Search::Installing;
+        updating
+            || self.height.moving()
+            || self.scroll.moving()
+            || self.anim.values().any(Spring::moving)
+            || !self.held.is_empty()
     }
 
     fn hover(&mut self, what: &Hit, dt: f32) -> f32 {
@@ -1216,6 +1229,17 @@ mod tests {
         assert_eq!((v.releases[0].version.as_str(), &v.releases[0].lines[1]), ("9.8.7", &Line::Point("Better sound.".into(), 6)));
         assert!(matches!(&v.press(&Hit::Link(Link::Update))[..], [Action::Link(Link::Update)]));
         assert_eq!(v.search, Search::Installing);
+        // From here on it says what it does.
+        assert_eq!(v.doing(), ("Connecting to GitHub".into(), Some(0.)));
+        v.step = Some(Step::Fetching { got: 0, size: 752_872 });
+        assert_eq!(v.doing(), ("Connecting to GitHub".into(), Some(0.)));
+        v.step = Some(Step::Fetching { got: 376_436, size: 752_872 });
+        assert_eq!(v.doing(), ("Downloading, 367 of 735 KB".into(), Some(0.5)));
+        v.step = Some(Step::Checking(Instant::now()));
+        assert_eq!(v.doing(), ("Checking that the new version starts".into(), None));
+        v.step = Some(Step::Checking(Instant::now() - Duration::from_secs(7)));
+        assert_eq!(v.doing(), ("Checking that it starts, 7 s so far".into(), None));
+        draw(&mut v);
         v.key(Key::Escape);
         assert_eq!(v.page(), Page::Settings);
         v.key(Key::Escape);

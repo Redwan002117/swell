@@ -345,3 +345,18 @@ second install behind it. Format, lint, 28 tests. The settings looked at. **Not 
 b183b50d007d88f71114fd86eb7cebeb34ff6d9f1f0ff9fd31482540f4750a07. Both public downloads are identical to the built files, all six pages
 answer and are the same as in `main`. The owner's PC had updated itself from 0.2.3 to 0.2.5 that afternoon.
 **Not checked:** 0.2.6 on Windows 10, and a running 0.2.5 updating itself to 0.2.6.
+
+## 2026-12-30 21:30: the update stood at "Updating" on the office PC (0.2.7)
+
+**Asked:** how to see the progress, and whether it does anything at all.
+
+**Cause:** it did not any more. The new file was in place, but the old copy never ended and the update was taken back after 20 seconds.
+The same end state came up here every time the menu of the icon was opened during an update; that this also happened on the office PC is
+likely, not proven. 0.2.6 had the same fault.
+
+**Done:** the row shows the download in KB with a bar, then the seconds of the check. The menu closes when Swell leaves, and a copy that
+doesn't end within 4 seconds is ended. Shorter texts for a failed update, which were cut off.
+Files: `src/update.rs`, `src/main.rs`, `src/ui.rs`, `src/ui/page.rs`, changelog and site.
+
+**Checked (Windows 11, test copies, own update server):** menu open: 0.2.6 stuck, 0.2.7 updates; frozen old copy ended after 4 seconds;
+slow check and broken download looked at in pictures; 28 tests, lint, format. **Not checked:** Windows 10, and the real published file.

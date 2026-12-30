@@ -50,7 +50,7 @@ Click its icon in the tray and every app that makes sound is there: turn one dow
 [Download `swell.exe`](https://github.com/Redwan002117/swell/releases/latest/download/swell.exe) and start it. It offers to
 install itself: a copy goes to your programs, Swell appears in the Start menu and starts with Windows, and you can delete the
 download. No administrator is needed. Windows removes it again under Settings, Apps, Installed apps.
-[Every step, and answers to questions](https://swell.bohuvuj.com/download)
+[Every step](https://swell.bohuvuj.com/download) and [answers to questions](https://swell.bohuvuj.com/#questions)
 
 Prefer a single file? Choose No and keep the file where it is. "Install on this computer" in the menu does the rest later.
 

@@ -1286,4 +1286,88 @@ mod tests {
             assert_eq!(theme(light, None, false).glass.3, 1.);
         }
     }
+
+    /// Nothing that people or Windows can do in any order may break the view.
+    #[test]
+    fn any_order_of_clicks_keys_and_changes_is_fine() {
+        let mut seed = 7u64;
+        let mut any = move |below: usize| {
+            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            (seed >> 33) as usize % below
+        };
+        let names = [
+            "Music",
+            "Browser",
+            "system",
+            "Zoom",
+            "Game",
+            "Übersetzer \u{1F3B5}",
+            "",
+            "A very long name that fits nowhere at all",
+        ];
+        let mut v = view(vec![app("Music", true)]);
+        for step in 0..60_000 {
+            let (x, y) = (any(420) as f32 - 28., any(760) as f32 - 28.);
+            let actions = match any(16) {
+                0 => {
+                    let mut snap = v.snap.clone();
+                    snap.apps.clear();
+                    for name in names {
+                        if any(2) == 0 {
+                            snap.apps.push(app(name, any(2) == 0));
+                        }
+                    }
+                    if any(4) == 0 {
+                        snap.outputs.clear();
+                        (snap.output, snap.mic) = (None, None);
+                    } else {
+                        let device = Device { id: format!("d{}", any(9)), name: "Speakers".into(), kind: Kind::Calls };
+                        snap.output = (any(3) > 0).then(|| device.clone());
+                        snap.outputs = vec![device; any(9)];
+                    }
+                    v.update(snap);
+                    vec![]
+                }
+                1 => {
+                    v.max_height = 90. + any(700) as f32;
+                    v.motion = any(2) == 0;
+                    vec![]
+                }
+                2 => {
+                    v.turn_to([Page::Mixer, Page::Settings, Page::News][any(3)]);
+                    vec![]
+                }
+                3 => {
+                    v.search = [Search::Rest, Search::Installing, Search::Failed("why".into())][any(3)].clone();
+                    v.step =
+                        [None, Some(Step::Fetching { got: any(9), size: any(5) }), Some(Step::Checking(Instant::now()))][any(3)];
+                    vec![]
+                }
+                4 => {
+                    v.open(v.snap.clone());
+                    vec![]
+                }
+                5 => {
+                    v.left();
+                    vec![]
+                }
+                6 | 7 => v.down(x, y),
+                8 | 9 => v.moved(x, y),
+                10 => {
+                    v.up();
+                    vec![]
+                }
+                11 => v.wheel(any(9) as f32 - 4.),
+                _ => v.key([Key::Next, Key::Back, Key::Less, Key::More, Key::Mute, Key::Press, Key::Route, Key::Escape][any(8)]),
+            };
+            for sound in sounds(actions) {
+                if let Cmd::Master(to) | Cmd::App(_, to) = sound {
+                    assert!((0. ..=1.).contains(&to), "volume {to} in step {step}");
+                }
+            }
+            v.frame(0.001 * any(60) as f32, &Peaks::default(), &mut Blank);
+            assert!(v.height().is_finite() && v.scroll.x.is_finite() && v.overflow.is_finite(), "step {step}");
+            assert!(v.hits.iter().all(|(r, _)| [r.x, r.y, r.w, r.h].iter().all(|n| n.is_finite())), "step {step}");
+        }
+    }
 }

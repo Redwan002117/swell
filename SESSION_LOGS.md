@@ -295,3 +295,15 @@ v0.2.4 and the website published from that commit, `preview` brought up to `main
 **Checked:** format, lint, 27 tests and the one that is usually left out, the changelog check. The public download is byte for byte what was
 built (870,632 bytes), its signature is valid for `assets/update.key`, `swell.update` has 1,502 bytes (versions before 0.2.4 read 4,096). The
 pages of the website answer, the front page and the changelog are those of `main`. **Not checked:** a running 0.2.3 updating itself to 0.2.4.
+
+## 2026-12-30 11:45: a smaller program, and the questions on the front page (0.2.5)
+
+**Asked for:** the questions of the download page on the front page; the program at 820 KB or less.
+
+**Done:** the questions stand after "Get Swell", the download page links to them (#35). `opt-level = "s"`: 743,424 bytes built, about 735 KB
+signed, instead of 861,184 and 850 KB. The sizes on the website follow.
+
+**Checked:** cycles of the drawing thread per picture, old and new setting in turn, with a virus scan running beside it: 6.0 to 7.1 million
+before (7 runs), 5.5 to 6.3 million after (6 runs; a seventh gave no result, most likely because a click elsewhere closed the mixer). Five more
+runs of the small build alone all finished, with 5.6 to 7.0 million. Format, lint and all tests, also built with the new setting. The mixer looked at on Windows 11.
+On Windows 10 (the laptop) it starts and lists the apps. **Not checked:** its mixer on the screen there.

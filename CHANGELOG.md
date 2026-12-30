@@ -3,6 +3,12 @@
 What is under a version here becomes the text of its release and its part of https://swell.bohuvuj.com/changelog. So it is written
 for those who use Swell: what they will notice, in plain words. After a change run `node tools/changelog.mjs`.
 
+## 0.2.3 - 2026-12-30
+
+### Fixed
+
+- A click on Swell did nothing on Windows 10 with the taskbar Smooth. Now the left button opens the mixer and the right one the menu.
+
 ## 0.2.2 - 2026-12-30
 
 Swell has settings of its own. The gear in the mixer opens them.

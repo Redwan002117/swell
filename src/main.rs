@@ -17,6 +17,7 @@ use settings::{Accent, Change, Keys, Look, SHORTCUTS, Settings};
 use std::cell::RefCell;
 use std::sync::mpsc::Sender;
 use std::time::{Duration, Instant};
+use tray::Heard;
 use ui::{Action, Key, Link, Page, Spring, View, WIDTH};
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Dwm::*;
@@ -622,15 +623,12 @@ extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: LPARAM) 
             update::news().into_iter().for_each(hear);
             with(|p| p.icon());
         }
-        WM_TRAY => match low {
-            tray::NIN_BALLOONUSERCLICK if with(|p| std::mem::take(&mut p.offering)) == Some(true) => {
+        WM_TRAY => match tray::heard(w.0, l.0) {
+            Some(Heard::Message) if with(|p| std::mem::take(&mut p.offering)) == Some(true) => {
                 update::install(teller(window));
             }
-            tray::NIN_SELECT | tray::NIN_KEYSELECT => {
-                let at = POINT { x: (w.0 & 0xFFFF) as i16 as i32, y: (w.0 >> 16 & 0xFFFF) as i16 as i32 };
-                toggle(window, (at.x != 0 || at.y != 0).then_some(at));
-            }
-            WM_CONTEXTMENU => {
+            Some(Heard::Open(at)) => toggle(window, at.map(|(x, y)| POINT { x, y })),
+            Some(Heard::Menu) => {
                 with(|p| p.hide());
                 match tray::menu(window) {
                     tray::Pick::Open => toggle(window, None),
@@ -649,7 +647,7 @@ extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: LPARAM) 
                     tray::Pick::None => {}
                 }
             }
-            WM_MBUTTONUP => {
+            Some(Heard::Mute) => {
                 with(Program::mute_everything);
             }
             _ => {}

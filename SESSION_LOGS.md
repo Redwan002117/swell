@@ -307,3 +307,12 @@ signed, instead of 861,184 and 850 KB. The sizes on the website follow.
 before (7 runs), 5.5 to 6.3 million after (6 runs; a seventh gave no result, most likely because a click elsewhere closed the mixer). Five more
 runs of the small build alone all finished, with 5.6 to 7.0 million. Format, lint and all tests, also built with the new setting. The mixer looked at on Windows 11.
 On Windows 10 (the laptop) it starts and lists the apps. **Not checked:** its mixer on the screen there.
+
+## 2026-12-30: 0.2.5 released
+
+**Done:** #37 merged into `main` (f8d4292), release v0.2.5 and the website published together, `preview` brought up to `main`.
+
+**Checked:** format, lint, 27 tests, changelog check. Signed file 750,824 bytes, SHA-256 d141fac7ecc4c875fed6ed0f242f8dc8b9176bfd13e41b5d501295294dbb688f.
+The signature of `swell.update` is valid with the key in the program, and both public downloads are identical to the built files. All six
+pages answer; the front page, changelog, download and features pages are the same as in `main`.
+**Not checked:** a running 0.2.4 updating itself to 0.2.5.

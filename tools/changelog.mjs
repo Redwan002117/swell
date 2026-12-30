@@ -2,6 +2,7 @@
 //   node tools/changelog.mjs           writes both pages
 //   node tools/changelog.mjs --check   fails if one of them is not up to date
 //   node tools/changelog.mjs --notes 0.2.2   prints that version, for its release on GitHub
+//   node tools/changelog.mjs --signed 0.2.4   the same, short, for swell.update, which running copies show
 import { readFileSync, writeFileSync } from 'node:fs';
 
 const root = new URL('..', import.meta.url), read = f => readFileSync(new URL(f, root), 'utf8').replace(/\r\n/g, '\n');
@@ -20,6 +21,11 @@ if (new Set(versions.map(v => v.version)).size !== versions.length) stop('A vers
 if (mode === '--notes') {
   const one = versions.find(v => v.version === wanted) ?? stop(`CHANGELOG.md has nothing about ${wanted}.`);
   console.log(one.body.replaceAll('](/', '](https://swell.bohuvuj.com/'));
+  process.exit();
+}
+if (mode === '--signed') {
+  const one = versions.find(v => v.version === wanted) ?? stop(`CHANGELOG.md has nothing about ${wanted}.`);
+  console.log([`## ${one.version} - ${one.date}`, ...one.body.split('\n').filter(l => l.trim() && !l.startsWith('!['))].join('\n'));
   process.exit();
 }
 

@@ -3,6 +3,20 @@
 What is under a version here becomes the text of its release and its part of https://swell.bohuvuj.com/changelog. So it is written
 for those who use Swell: what they will notice, in plain words. After a change run `node tools/changelog.mjs`.
 
+## 0.2.4 - 2026-12-30
+
+What changed is now inside Swell, not only on the website.
+
+### New
+
+- **What changed.** "Updates and what changed" in the settings opens a page with the changes of every version.
+- **Read first, then update.** When a newer version is here, the same page says what is new in it, with the button beside it.
+
+### Better
+
+- **Looking for updates answers on the spot.** The page says that Swell looks, and what it found.
+- **An arrow leads to a page inside Swell.** What opens a window of Windows or the website has a sign of its own.
+
 ## 0.2.3 - 2026-12-30
 
 ### Fixed

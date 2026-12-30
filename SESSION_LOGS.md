@@ -387,3 +387,11 @@ and it stays closed, a click elsewhere closes it, right click opens the menu at 
 **Also:** a new taskbar, 4 starts at once leave one copy, 60 taps without a leak, 0 % while closed, ending with the menu open.
 **Updating** from an own test server to a newer test version, plain and with the menu open (what kept the old version running before): both work.
 Test files, task and settings removed; Smooth and the taskbar setting are as before. Not checked: the real published update, another scale.
+
+## 2026-12-31 00:10: 0.2.7 released
+
+Release pull request 45, `main` at 7d693e8, tag v0.2.7, website published. `swell.exe` has 761,576 bytes (743.7 KB), SHA-256
+fd5ccfc6a47c4d243d06979505c041107232ff841ac1078c7eca4d7184f82aaa, signed with the same certificate as 0.2.6.
+**Checked:** both public files are the built ones, the six website pages are those of `main`, and a 0.2.6 finds the update at the public
+address, accepts its signature and shows what changed. 30 tests, lint and format pass.
+**Not checked:** pressing Update on an installed Swell with the public file. The owner's three computers still have 0.2.5.

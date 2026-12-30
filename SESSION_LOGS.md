@@ -360,3 +360,20 @@ Files: `src/update.rs`, `src/main.rs`, `src/ui.rs`, `src/ui/page.rs`, changelog 
 
 **Checked (Windows 11, test copies, own update server):** menu open: 0.2.6 stuck, 0.2.7 updates; frozen old copy ended after 4 seconds;
 slow check and broken download looked at in pictures; 28 tests, lint, format. **Not checked:** Windows 10, and the real published file.
+
+## 2026-12-30 22:00: more tests for 0.2.7, also without Smooth
+
+**Asked:** more tests, find and solve bugs, also on the regular Windows taskbar and in any circumstances, stay below 820 KB.
+
+**Found by a test and fixed:** the icon stood still after the taskbar announced itself again; 4 starts at once left 3 copies; the menu by
+keyboard opened at the mouse; holding the button on the icon closed and reopened the flyout; a quick click beside the flyout could leave
+the button held; one unreadable entry hid all later ones among the hidden apps. The icon now also survives a failed drawing.
+**Found by reading and changed, not provable here:** the sound service of Windows starting again, Enter told twice, the size of the icon after
+another scale, a screen that goes away, another look for updates after 10 minutes without an answer.
+Files: `src/main.rs`, `src/tray.rs`, `src/audio.rs`, `src/settings.rs`, `src/update.rs`, `src/ui.rs` (new test with 60,000 random steps).
+
+**Checked on Windows 11:** Windows taskbar hidden and always visible: open, close, menu, middle click, Enter, Space, menu key; second screen
+at negative places; swapped buttons; 160 taps and 12,688 new icons without a leak; closed 0 %, open 0.5 % of a core; damaged settings; ending in
+any moment; updating plain, with the menu open, with 3 more starts, in a locked folder. 29 tests, lint, format. Program 753,152 bytes (735.5 KB) before signing.
+The tests had muted the sound and moved Spotify to 50 %; both were put back, and Smooth was started again.
+**Not checked:** Windows 10 (the laptop was off), another scale for real, a real restart of the sound service.

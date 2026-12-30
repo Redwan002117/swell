@@ -23,6 +23,8 @@ const LARGEST: usize = 32 << 20;
 const LARGEST_NOTE: usize = 16 << 10;
 const FIRST: Duration = Duration::from_secs(40);
 const EVERY: Duration = Duration::from_secs(6 * 3600);
+/// After no answer.
+const SOON: Duration = Duration::from_secs(600);
 /// How long the old program waits for the new one.
 const PATIENCE: Duration = Duration::from_secs(20);
 /// How long the old copy has to end by itself.
@@ -129,34 +131,39 @@ pub fn watch(tell: impl Fn() + Send + 'static) {
     std::thread::spawn(move || {
         std::thread::sleep(FIRST);
         // By now the old program has seen that this one is well.
-        if let Ok(exe) = std::env::current_exe() {
+        if let Ok(exe) = std::env::current_exe()
+            && !busy()
+        {
             for file in [next_to(&exe, "new"), next_to(&exe, "old")] {
                 let _ = std::fs::remove_file(file);
             }
         }
         loop {
-            if tray::looks_for_updates() && !busy() {
-                look(false, &tell);
-            }
-            std::thread::sleep(EVERY);
+            // Right after signing in or waking up there may be no network yet.
+            let answered = !tray::looks_for_updates() || busy() || look(false, &tell);
+            std::thread::sleep(if answered { EVERY } else { SOON });
         }
     });
 }
 
 /// Someone asked, so they also hear that there is nothing new.
 pub fn look_now(tell: impl Fn() + Send + 'static) {
-    std::thread::spawn(move || look(true, &tell));
+    std::thread::spawn(move || {
+        look(true, &tell);
+    });
 }
 
-fn look(asked: bool, tell: &dyn Fn()) {
+/// Whether there was an answer.
+fn look(asked: bool, tell: &dyn Fn()) -> bool {
     let answer = fetch(&format!("{FROM}/latest/download/swell.update"), LARGEST_NOTE, |_| {});
     let offer = match &answer {
         Ok(bytes) => read(bytes, KEY).filter(|o| o.version > Version::own()),
         Err(_) => None,
     };
+    let answered = answer.is_ok();
     let mut state = STATE.lock().unwrap();
     if state.busy {
-        return;
+        return answered;
     }
     let news = match (&offer, answer) {
         // Each version is news only once.
@@ -175,6 +182,7 @@ fn look(asked: bool, tell: &dyn Fn()) {
     state.news.extend(news);
     drop(state);
     tell();
+    answered
 }
 
 /// Fetches the offered version and puts it in place. After `News::Installed` this program only has to end.

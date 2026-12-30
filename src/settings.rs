@@ -2,7 +2,7 @@
 
 use crate::tray::{self, MINE, number, set_number};
 use std::collections::BTreeMap;
-use windows::Win32::Foundation::ERROR_SUCCESS;
+use windows::Win32::Foundation::{ERROR_MORE_DATA, ERROR_SUCCESS};
 use windows::Win32::System::Registry::*;
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::core::*;
@@ -211,7 +211,11 @@ fn hidden() -> BTreeMap<String, String> {
             let (mut app, mut length) = (vec![0u16; 16384], 16384);
             let (mut name, mut size) = (vec![0u16; 1024], 2048);
             let (to, app_at) = (Some(name.as_mut_ptr() as _), Some(PWSTR(app.as_mut_ptr())));
-            if RegEnumValueW(key, at, app_at, &mut length, None, None, to, Some(&mut size)) != ERROR_SUCCESS {
+            let read = RegEnumValueW(key, at, app_at, &mut length, None, None, to, Some(&mut size));
+            if read == ERROR_MORE_DATA {
+                continue;
+            }
+            if read != ERROR_SUCCESS {
                 break;
             }
             let name = String::from_utf16_lossy(&name[..size as usize / 2]).trim_end_matches('\0').to_string();

@@ -8,12 +8,13 @@ use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::System::LibraryLoader::*;
 use windows::Win32::System::Registry::*;
+use windows::Win32::UI::HiDpi::*;
 use windows::Win32::UI::Shell::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::*;
 
 const NIN_SELECT: u32 = WM_USER;
-const NIN_KEYSELECT: u32 = WM_USER + 1;
+pub const NIN_KEYSELECT: u32 = WM_USER + 1;
 const NIN_BALLOONUSERCLICK: u32 = WM_USER + 5;
 /// The number of the icon. Swell has only one.
 const ICON: u32 = 1;
@@ -34,7 +35,8 @@ pub fn taskbar_restarted() -> u32 {
 pub enum Heard {
     /// With the place of the icon, if it is known.
     Open(Option<(i32, i32)>),
-    Menu,
+    /// With the place where the menu should open, if it is known. The mouse can be anywhere when a key asks for it.
+    Menu(Option<(i32, i32)>),
     Mute,
     Message,
 }
@@ -45,17 +47,28 @@ pub enum Heard {
 pub fn heard(w: usize, l: isize) -> Option<Heard> {
     let (event, icon) = (l as u32 & 0xFFFF, l as u32 >> 16);
     let newer = icon == ICON;
+    let (x, y) = ((w & 0xFFFF) as i16 as i32, (w >> 16 & 0xFFFF) as i16 as i32);
+    let at = (x != 0 || y != 0).then_some((x, y));
     match event {
-        NIN_SELECT | NIN_KEYSELECT if newer => {
-            let (x, y) = ((w & 0xFFFF) as i16 as i32, (w >> 16 & 0xFFFF) as i16 as i32);
-            Some(Heard::Open((x != 0 || y != 0).then_some((x, y))))
-        }
-        WM_CONTEXTMENU if newer => Some(Heard::Menu),
+        NIN_SELECT | NIN_KEYSELECT if newer => Some(Heard::Open(at)),
+        WM_CONTEXTMENU if newer => Some(Heard::Menu(at)),
         WM_LBUTTONUP | NIN_KEYSELECT if !newer => Some(Heard::Open(None)),
-        WM_RBUTTONUP if !newer => Some(Heard::Menu),
+        WM_RBUTTONUP if !newer => Some(Heard::Menu(None)),
         WM_MBUTTONUP => Some(Heard::Mute),
         NIN_BALLOONUSERCLICK => Some(Heard::Message),
         _ => None,
+    }
+}
+
+/// The timer that adds the icon again.
+pub const AGAIN: usize = 1;
+
+/// As the screen with the taskbar needs it. What Windows says without a screen stays as it was when Swell started.
+fn icon_size() -> u32 {
+    unsafe {
+        let dpi = FindWindowW(w!("Shell_TrayWnd"), None).map_or(0, |bar| GetDpiForWindow(bar));
+        let size = if dpi > 0 { GetSystemMetricsForDpi(SM_CXSMICON, dpi) } else { GetSystemMetrics(SM_CXSMICON) };
+        size.max(16) as u32
     }
 }
 
@@ -86,27 +99,31 @@ impl Tray {
     }
 
     /// Without a volume it shows that nothing is heard.
-    pub fn set(&mut self, gfx: &Gfx, volume: Option<f32>, text: &str) {
+    pub fn set(&mut self, gfx: &Gfx, volume: Option<f32>, text: &str) -> Result<()> {
         let step = volume.map_or(-1, |v| (v * 100.).round() as i32);
         if self.shown.0 == step && self.shown.1 == text {
-            return;
+            return Ok(());
         }
         unsafe {
             if self.shown.0 != step {
-                let size = GetSystemMetrics(SM_CXSMICON).max(16) as u32;
-                let made = gfx.tray_picture(volume, size).and_then(|pixels| to_icon(&pixels, size as i32));
-                if let Ok(icon) = made {
-                    let old = std::mem::replace(&mut self.icon, icon);
-                    self.send(text);
-                    let _ = DestroyIcon(old);
-                }
+                let size = icon_size();
+                let icon = to_icon(&gfx.tray_picture(volume, size)?, size as i32)?;
+                let old = std::mem::replace(&mut self.icon, icon);
+                self.send(text);
+                let _ = DestroyIcon(old);
             } else {
                 self.send(text);
             }
         }
         if self.added {
             self.shown = (step, text.into());
+        } else {
+            // The taskbar may be too busy to answer, such as right after signing in.
+            unsafe {
+                SetTimer(Some(self.window), AGAIN, 2000, None);
+            }
         }
+        Ok(())
     }
 
     /// A short message next to the icon.
@@ -147,6 +164,11 @@ impl Tray {
                 return;
             }
             self.added = Shell_NotifyIconW(NIM_ADD, &data).as_bool();
+            if !self.added {
+                // It may still have the icon from before, and then it takes no second one.
+                let _ = Shell_NotifyIconW(NIM_DELETE, &data);
+                self.added = Shell_NotifyIconW(NIM_ADD, &data).as_bool();
+            }
             data.Anonymous.uVersion = NOTIFYICON_VERSION_4;
             let _ = Shell_NotifyIconW(NIM_SETVERSION, &data);
         }
@@ -200,7 +222,7 @@ pub enum Pick {
     Quit,
 }
 
-pub fn menu(window: HWND) -> Pick {
+pub fn menu(window: HWND, at: Option<(i32, i32)>) -> Pick {
     unsafe {
         let Ok(menu) = CreatePopupMenu() else { return Pick::None };
         let offer = update::offered();
@@ -225,11 +247,12 @@ pub fn menu(window: HWND) -> Pick {
             let _ = AppendMenuW(menu, MF_STRING, 12, w!("Install on this computer"));
         }
         let _ = AppendMenuW(menu, MF_STRING, 6, w!("Quit Swell"));
-        let mut at = POINT::default();
-        let _ = GetCursorPos(&mut at);
+        let mut mouse = POINT::default();
+        let _ = GetCursorPos(&mut mouse);
+        let (x, y) = at.unwrap_or((mouse.x, mouse.y));
         // Without this the menu stays open when you click elsewhere.
         let _ = SetForegroundWindow(window);
-        let picked = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_BOTTOMALIGN | TPM_RIGHTBUTTON, at.x, at.y, None, window, None);
+        let picked = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_BOTTOMALIGN | TPM_RIGHTBUTTON, x, y, None, window, None);
         let _ = PostMessageW(Some(window), WM_NULL, WPARAM(0), LPARAM(0));
         let _ = DestroyMenu(menu);
         match picked.0 {
@@ -429,8 +452,8 @@ mod tests {
         let right = [WM_MOUSEMOVE, WM_RBUTTONDOWN, WM_RBUTTONUP, WM_CONTEXTMENU];
         assert_eq!(left.into_iter().filter_map(newer).collect::<Vec<_>>(), [Heard::Open(Some((605, 868)))]);
         assert_eq!(left.into_iter().filter_map(old).collect::<Vec<_>>(), [Heard::Open(None)]);
-        assert_eq!(right.into_iter().filter_map(newer).collect::<Vec<_>>(), [Heard::Menu]);
-        assert_eq!(right.into_iter().filter_map(old).collect::<Vec<_>>(), [Heard::Menu]);
+        assert_eq!(right.into_iter().filter_map(newer).collect::<Vec<_>>(), [Heard::Menu(Some((605, 868)))]);
+        assert_eq!(right.into_iter().filter_map(old).collect::<Vec<_>>(), [Heard::Menu(None)]);
         for way in [&newer as &dyn Fn(u32) -> _, &old] {
             assert_eq!(way(WM_MBUTTONUP), Some(Heard::Mute));
             assert_eq!(way(NIN_BALLOONUSERCLICK), Some(Heard::Message));

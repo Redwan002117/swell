@@ -69,7 +69,7 @@ the notes of [the release](https://github.com/Redwan002117/swell/releases/latest
 | Click the output at the top | Switch speakers for all apps |
 | Click the arrow on an app | Send only that app to another output. "Default" follows the rest |
 | Click the gear | Open the settings: starting with Windows, updates, look, shortcuts and hidden apps |
-| Right-click Swell in the tray | Settings, the sound settings of Windows, install, update, or quit |
+| Right-click Swell in the tray | Settings, the sound settings of Windows, install, update, what changed, or quit |
 
 | Key | What it does |
 | --- | --- |
@@ -84,9 +84,9 @@ the notes of [the release](https://github.com/Redwan002117/swell/releases/latest
 
 <table>
   <tr>
-    <td width="250"><img src="site/changelog/0.2.2.png" width="230" alt="The settings of Swell in the light theme"></td>
+    <td width="250"><img src="docs/settings.png" width="230" alt="The settings of Swell in the light theme"></td>
     <td valign="top">
-      <b>General</b><br>Start with Windows, remember the volume of each app, look for updates.<br><br>
+      <b>General</b><br>Start with Windows, remember the volume of each app, look for updates, and read what changed.<br><br>
       <b>Look</b><br>Light, dark or the same as Windows. Three sizes, seven colours.<br><br>
       <b>Shortcuts</b><br>Two that work in every program: one opens the mixer, one mutes everything. They need <kbd>Ctrl</kbd>, <kbd>Alt</kbd> or <kbd>Win</kbd>, and Swell says so if another program already has them.<br><br>
       <b>Apps in the list</b><br>Hide an app, or bring it back.
@@ -100,9 +100,9 @@ The icon is a small picture of the volume: its bars grow with it, and a line thr
 
 - **By itself.** Every six hours Swell asks GitHub for a newer version and tells you once if there is one. "Look for updates by
   itself" in the settings turns this off.
-- **Right now.** Click "Look for updates now", in the settings or in the tray menu.
-- **You decide.** Nothing is installed until you click. "See what is new" in the tray menu shows the
-  [changes](https://swell.bohuvuj.com/changelog) first.
+- **Right now.** Open "Updates and what changed" in the settings and click "Look now", or use the tray menu.
+- **You decide.** Nothing is installed until you click. The same page lists what was added, changed and
+  fixed in the recent versions, so you can read it first. The [website](https://swell.bohuvuj.com/changelog) has all of them.
 - **Safe.** Only files signed with our key are accepted. Swell is back within a few seconds, and if the new version does not
   start, the old one returns by itself.
 - **From 0.1.0:** that version could not update itself yet, so download Swell once more.

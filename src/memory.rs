@@ -7,7 +7,7 @@ use windows::Win32::Foundation::ERROR_SUCCESS;
 use windows::Win32::System::Registry::*;
 use windows::core::*;
 
-const APPS: PCWSTR = w!(r"Software\Swell\Apps");
+const APPS: PCWSTR = if cfg!(debug_assertions) { w!(r"Software\Swell Dev\Apps") } else { w!(r"Software\Swell\Apps") };
 
 #[derive(Default)]
 pub struct Memory {

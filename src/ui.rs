@@ -4,8 +4,9 @@
 mod page;
 
 use crate::audio::{App, Cmd, Kind, Level, Peaks, Snap};
+use crate::notes::{Line, Release};
 use crate::settings::{Accent, Change, Look, Settings, Size, Which};
-pub use page::{Link, Switch};
+pub use page::{Link, Search, Switch};
 use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 
@@ -78,6 +79,10 @@ pub trait Painter {
     fn fill(&mut self, r: Rect, radius: f32, color: Color);
     fn stroke(&mut self, r: Rect, radius: f32, width: f32, color: Color);
     fn text(&mut self, text: &str, font: Font, align: Align, r: Rect, color: Color);
+    /// Text over as many lines as it needs, the first letters of it bold.
+    fn words(&mut self, text: &str, bold: u32, r: Rect, color: Color);
+    /// How high that is when it is this wide.
+    fn tall(&mut self, text: &str, bold: u32, width: f32) -> f32;
     fn icon(&mut self, app: &App, r: Rect, alpha: f32);
     /// Everything until `unclip` stays inside this rounded shape.
     fn clip(&mut self, r: Rect, radius: f32);
@@ -185,6 +190,8 @@ pub enum Hit {
     /// An app and its name.
     Known(String, String),
     Link(Link),
+    /// A version on the page with the changes. A click does nothing, but Tab stops there.
+    Release(usize),
 }
 
 impl Hit {
@@ -209,6 +216,7 @@ pub enum Action {
 pub enum Page {
     Mixer,
     Settings,
+    News,
 }
 
 #[derive(Clone, PartialEq, Debug)]
@@ -230,6 +238,10 @@ enum Part {
     Keys(Which),
     Known(String, String),
     Link(Link),
+    Search,
+    Release(usize),
+    /// Which version, and which of its lines.
+    Line(usize, usize),
 }
 
 #[derive(Clone, Debug)]
@@ -249,6 +261,10 @@ pub struct View {
     pub settings: Settings,
     /// A newer version that can be installed.
     pub offer: Option<String>,
+    pub search: Search,
+    releases: Vec<Release>,
+    /// How high each line about a version is, measured when it is first needed.
+    tall: HashMap<(usize, usize), f32>,
     /// The shortcut that gets the next keys.
     pub listening: Option<Which>,
     /// The last keys could not be a shortcut.
@@ -282,6 +298,9 @@ impl View {
             max_height: 700.,
             settings: Settings::default(),
             offer: None,
+            search: Search::Rest,
+            releases: vec![],
+            tall: HashMap::new(),
             listening: None,
             wrong_keys: false,
             taken: [false; 2],
@@ -306,6 +325,7 @@ impl View {
     /// Fresh each time it opens: nothing expanded, apps that play on top.
     pub fn open(&mut self, snap: Snap) {
         self.page = Page::Mixer;
+        self.search = Search::Rest;
         self.listening = None;
         self.order.clear();
         self.devices_open = false;
@@ -338,6 +358,10 @@ impl View {
         }
     }
 
+    pub fn page(&self) -> Page {
+        self.page
+    }
+
     pub fn height(&self) -> f32 {
         self.height.x
     }
@@ -360,8 +384,10 @@ impl View {
 
     /// Where everything goes, and the height of the whole flyout.
     fn layout(&self) -> (Vec<Item>, f32, f32) {
-        if self.page == Page::Settings {
-            return self.settings_layout();
+        match self.page {
+            Page::Mixer => {}
+            Page::Settings => return self.settings_layout(),
+            Page::News => return self.news_layout(),
         }
         let mut items = vec![];
         let inner = WIDTH - PAD * 2.;
@@ -431,6 +457,7 @@ impl View {
         let dragged = self.drag.clone();
         self.held.retain(|what, (_, at)| dragged.as_ref() == Some(what) || now - *at < Duration::from_millis(350));
 
+        self.measure(p);
         let (items, height, overflow) = self.layout();
         self.overflow = overflow.max(0.);
         self.height.to = height;
@@ -843,12 +870,12 @@ impl View {
     pub fn key(&mut self, key: Key) -> Vec<Action> {
         match (key, self.page) {
             (Key::Escape, Page::Mixer) => return vec![Action::Close],
-            (Key::Escape, Page::Settings) => {
-                self.turn_to(Page::Mixer);
+            (Key::Escape, _) => {
+                self.go_back();
                 return vec![];
             }
-            // These change a volume, and there is none on this page.
-            (Key::Less | Key::More | Key::Mute | Key::Route, Page::Settings) => return vec![],
+            // These change a volume, and there is none on these pages.
+            (Key::Less | Key::More | Key::Mute | Key::Route, Page::Settings | Page::News) => return vec![],
             _ => {}
         }
         let stops = self.stops();
@@ -910,7 +937,9 @@ impl View {
         if let Some(item) = items.iter().find(|i| i.scrolls && self.stops_of(&i.part).contains(focus)) {
             let low = item.r.y + item.r.h + PAD - height;
             let high = item.r.y - top;
-            self.scroll.to = self.scroll.to.clamp(low.max(0.).min(high), high);
+            // A version comes to the top, so that all about it can be read.
+            let low = if matches!(item.part, Part::Release(_)) { high } else { low.max(0.).min(high) };
+            self.scroll.to = self.scroll.to.clamp(low, high);
         }
     }
 }
@@ -993,6 +1022,10 @@ mod tests {
         fn fill(&mut self, _: Rect, _: f32, _: Color) {}
         fn stroke(&mut self, _: Rect, _: f32, _: f32, _: Color) {}
         fn text(&mut self, _: &str, _: Font, _: Align, _: Rect, _: Color) {}
+        fn words(&mut self, _: &str, _: u32, _: Rect, _: Color) {}
+        fn tall(&mut self, text: &str, _: u32, _: f32) -> f32 {
+            16. * (1 + text.len() / 50) as f32
+        }
         fn icon(&mut self, _: &App, _: Rect, _: f32) {}
         fn clip(&mut self, _: Rect, _: f32) {}
         fn unclip(&mut self) {}
@@ -1131,6 +1164,47 @@ mod tests {
         }
         assert!(v.key(Key::Escape).is_empty());
         assert!(matches!(&v.key(Key::Escape)[..], [Action::Close]));
+    }
+
+    #[test]
+    fn the_changes_have_a_page_of_their_own() {
+        let mut v = view(vec![app("Music", true)]);
+        let draw = |v: &mut View| {
+            for _ in 0..200 {
+                v.frame(0.016, &Peaks::default(), &mut Blank);
+            }
+        };
+        v.press(&Hit::Settings);
+        // The arrow turns the page and asks nobody anything.
+        assert!(v.press(&Hit::Link(Link::News)).is_empty());
+        draw(&mut v);
+        assert_eq!(v.page(), Page::News);
+        assert_eq!(v.releases[0].version, env!("CARGO_PKG_VERSION"));
+        for _ in 0..v.stops().len() {
+            v.key(Key::Next);
+            draw(&mut v);
+            let focus = v.focus.clone().unwrap();
+            assert!(v.hits.iter().any(|(_, h)| *h == focus), "{focus:?} is in view");
+        }
+        assert!(matches!(&v.press(&Hit::Link(Link::Web))[..], [Action::Link(Link::Web)]));
+        // The button looks once, and is gone while it does.
+        v.turn_to(Page::News);
+        draw(&mut v);
+        let (x, y) = middle(&v, &Hit::Link(Link::Update));
+        assert!(matches!(&v.down(x, y)[..], [Action::Link(Link::Update)]));
+        assert_eq!(v.search, Search::Looking);
+        draw(&mut v);
+        assert!(!v.stops().contains(&Hit::Link(Link::Update)) && !v.hits.iter().any(|(_, h)| *h == Hit::Link(Link::Update)));
+        // A newer version stands above the others, and its button installs it.
+        v.offer("9.8.7".into(), "## 9.8.7 - 2027-01-02\n### New\n- **Better** sound.");
+        v.search = Search::Rest;
+        assert_eq!((v.releases[0].version.as_str(), &v.releases[0].lines[1]), ("9.8.7", &Line::Point("Better sound.".into(), 6)));
+        assert!(matches!(&v.press(&Hit::Link(Link::Update))[..], [Action::Link(Link::Update)]));
+        assert_eq!(v.search, Search::Installing);
+        v.key(Key::Escape);
+        assert_eq!(v.page(), Page::Settings);
+        v.key(Key::Escape);
+        assert_eq!(v.page(), Page::Mixer);
     }
 
     #[test]

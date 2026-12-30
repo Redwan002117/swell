@@ -1,14 +1,13 @@
 //! What you can choose in Swell's settings, and where Swell keeps it.
 
-use crate::tray::{self, number, set_number};
+use crate::tray::{self, MINE, number, set_number};
 use std::collections::BTreeMap;
 use windows::Win32::Foundation::ERROR_SUCCESS;
 use windows::Win32::System::Registry::*;
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::core::*;
 
-const MINE: PCWSTR = w!(r"Software\Swell");
-const HIDDEN: PCWSTR = w!(r"Software\Swell\Hidden");
+const HIDDEN: PCWSTR = if cfg!(debug_assertions) { w!(r"Software\Swell Dev\Hidden") } else { w!(r"Software\Swell\Hidden") };
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
 pub enum Look {

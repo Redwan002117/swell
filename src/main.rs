@@ -6,6 +6,7 @@ mod audio;
 mod draw;
 mod install;
 mod memory;
+mod notes;
 mod settings;
 mod tray;
 mod ui;
@@ -18,7 +19,7 @@ use std::cell::RefCell;
 use std::sync::mpsc::Sender;
 use std::time::{Duration, Instant};
 use tray::Heard;
-use ui::{Action, Key, Link, Page, Spring, View, WIDTH};
+use ui::{Action, Key, Link, Page, Search, Spring, View, WIDTH};
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Dwm::*;
 use windows::Win32::Graphics::Gdi::*;
@@ -31,11 +32,18 @@ use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::*;
 
-const CLASS: PCWSTR = w!("SwellFlyout");
+/// Copies that are being worked on run beside the real one, with settings of their own.
+const CLASS: PCWSTR = if cfg!(debug_assertions) { w!("SwellFlyoutDev") } else { w!("SwellFlyout") };
 const WM_SNAP: u32 = WM_APP + 1;
 const WM_TOGGLE: u32 = WM_APP + 2;
 const WM_TRAY: u32 = WM_APP + 3;
 const WM_NEWS: u32 = WM_APP + 4;
+
+enum Click {
+    Nothing,
+    Update,
+    News,
+}
 
 struct Program {
     window: HWND,
@@ -61,7 +69,8 @@ struct Program {
     /// Windows let us take the keyboard, so it will also tell us when we lose it.
     active: bool,
     /// The last message next to the icon offered an update, so a click on it means yes.
-    offering: bool,
+    /// What a click on the last message does.
+    click: Click,
 }
 
 thread_local! {
@@ -178,7 +187,7 @@ fn main() -> Result<()> {
             at: POINT::default(),
             armed: [0; 2],
             active: false,
-            offering: false,
+            click: Click::Nothing,
         }));
         with(|p| {
             p.view.settings = Settings::load();
@@ -191,7 +200,8 @@ fn main() -> Result<()> {
                 p.tray.say("Swell is installed", "It starts with Windows. You can delete the file you downloaded.");
             } else if first {
                 p.tray.say("Swell is here", "It starts with Windows. You can change that in its settings.");
-            } else if let Some((title, text)) = news {
+            } else if let Some((title, text, changed)) = news {
+                p.click = if changed { Click::News } else { Click::Nothing };
                 p.tray.say(&title, text);
             }
         });
@@ -203,7 +213,10 @@ fn main() -> Result<()> {
             let _ = PostMessageW(Some(window), WM_TOGGLE, WPARAM(0), LPARAM(0));
         }
         if std::env::args().any(|a| a == "--settings") {
-            open_page(window);
+            open_page(window, Page::Settings);
+        }
+        if std::env::args().any(|a| a == "--news") {
+            open_page(window, Page::News);
         }
 
         let mut message = MSG::default();
@@ -250,6 +263,9 @@ impl Program {
         let (left, top) = self.measure();
         let snap = self.shared.snap.lock().unwrap().clone();
         self.view.open(snap);
+        if update::busy() {
+            self.view.search = Search::Installing;
+        }
         let _ = self.sound.send(Cmd::Show);
         self.open = true;
         self.shown = Spring::at(0.001);
@@ -411,7 +427,9 @@ impl Program {
     }
 
     fn icon(&mut self) {
-        self.view.offer = update::offered().map(|v| v.to_string());
+        if let Some(version) = update::offered() {
+            self.view.offer(version.to_string(), &update::notes());
+        }
         let snap = self.shared.snap.lock().unwrap().clone();
         let text = match &snap.output {
             Some(d) if snap.master.muted => format!("Swell: muted - {}", d.name),
@@ -437,7 +455,11 @@ impl Program {
                 Action::Link(Link::Update) => update::look_now(teller(self.window)),
                 Action::Link(link) => {
                     self.hide();
-                    open_settings(if link == Link::Mixer { w!("ms-settings:apps-volume") } else { w!("ms-settings:sound") });
+                    open_settings(match link {
+                        Link::Mixer => w!("ms-settings:apps-volume"),
+                        Link::Sound => w!("ms-settings:sound"),
+                        _ => update::PAGE,
+                    });
                 }
                 Action::Close => self.hide(),
             }
@@ -530,7 +552,13 @@ fn teller(window: HWND) -> impl Fn() + Send + 'static {
 
 fn hear(news: update::News) {
     use update::News::*;
-    let offering = matches!(news, Here(_));
+    let click = if matches!(news, Here(_)) { Click::Update } else { Click::Nothing };
+    let search = match &news {
+        Here(_) | Installed => Search::Rest,
+        Newest => Search::Newest,
+        Silence => Search::Silence,
+        Failed(why) => Search::Failed(why.clone()),
+    };
     let (title, text) = match news {
         Here(version) => (format!("Swell {version} is here"), "Click here to update. It takes a few seconds.".into()),
         Newest => ("Swell is up to date".into(), format!("{} is the newest version.", update::Version::own())),
@@ -539,7 +567,13 @@ fn hear(news: update::News) {
         Failed(why) => ("The update did not work".into(), format!("{why} You still have the version from before.")),
     };
     with(|p| {
-        p.offering = offering;
+        // The page with the changes answers by itself.
+        if p.open && p.view.page() == Page::News {
+            p.view.search = search;
+            p.dirty = true;
+            return;
+        }
+        p.click = click;
         p.tray.say(&title, &text);
     });
 }
@@ -550,14 +584,14 @@ fn open_settings(what: PCWSTR) {
     }
 }
 
-/// Opens the flyout with the settings.
-fn open_page(window: HWND) {
+/// Opens the flyout with one of its further pages.
+fn open_page(window: HWND, page: Page) {
     if with(|p| p.open) == Some(false) {
         with(|p| p.closed = Instant::now() - Duration::from_secs(1));
         toggle(window, None);
     }
     with(|p| {
-        p.view.turn_to(Page::Settings);
+        p.view.turn_to(page);
         p.dirty = true;
     });
 }
@@ -624,9 +658,11 @@ extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: LPARAM) 
             with(|p| p.icon());
         }
         WM_TRAY => match tray::heard(w.0, l.0) {
-            Some(Heard::Message) if with(|p| std::mem::take(&mut p.offering)) == Some(true) => {
-                update::install(teller(window));
-            }
+            Some(Heard::Message) => match with(|p| std::mem::replace(&mut p.click, Click::Nothing)) {
+                Some(Click::Update) => update::install(teller(window)),
+                Some(Click::News) => open_page(window, Page::News),
+                _ => {}
+            },
             Some(Heard::Open(at)) => toggle(window, at.map(|(x, y)| POINT { x, y })),
             Some(Heard::Menu) => {
                 with(|p| p.hide());
@@ -634,15 +670,19 @@ extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: LPARAM) 
                     tray::Pick::Open => toggle(window, None),
                     tray::Pick::Mixer => open_settings(w!("ms-settings:apps-volume")),
                     tray::Pick::Sound => open_settings(w!("ms-settings:sound")),
-                    tray::Pick::Settings => open_page(window),
+                    tray::Pick::Settings => open_page(window, Page::Settings),
                     tray::Pick::Install => {
                         if install::from_menu() {
                             unsafe { PostQuitMessage(0) }
                         }
                     }
-                    tray::Pick::Look => update::look_now(teller(window)),
+                    tray::Pick::Look => {
+                        open_page(window, Page::News);
+                        with(|p| p.view.search = Search::Looking);
+                        update::look_now(teller(window));
+                    }
                     tray::Pick::Update => update::install(teller(window)),
-                    tray::Pick::New(version) => open_settings(PCWSTR(HSTRING::from(update::page(version)).as_ptr())),
+                    tray::Pick::New => open_page(window, Page::News),
                     tray::Pick::Quit => unsafe { PostQuitMessage(0) },
                     tray::Pick::None => {}
                 }

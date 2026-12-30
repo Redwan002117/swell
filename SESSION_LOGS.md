@@ -259,3 +259,28 @@ Swell reads to look for updates. It now takes the number of the website, which c
 **Also (links):** "Download" and "Get Swell" only jumped down the front page. Now "Download" starts the file (on a phone it opens
 `/download`) and "Get Swell" opens `/download`. The star count led to a page that GitHub shows only to people who are signed in; it leads
 to the project now. **Checked:** every link on all six pages, on a computer and a phone.
+
+## 2026-12-30: what changed, inside Swell (0.2.4, not released yet)
+
+**Asked for:** "changelogs / what changed inside the app, arrow button functionality". The row "Look for updates now" had an
+arrow that led nowhere.
+
+**Made:** the row is now "Updates and what changed" and opens a page: what Swell knows about updates, with a button, and
+below it what was added, changed and fixed in the three newest versions. "All versions" leads to the changelog on
+the website, as the user asked. The program carries `CHANGELOG.md`; the text about a newer version comes signed
+in `swell.update`. The tray menu, and the message after an update, open the same page. Rows that open something outside of Swell have
+another sign than the arrow.
+
+**Found on the way**
+- Versions up to 0.2.3 read at most 4096 bytes of `swell.update`. `tools/release.ps1` cuts the notes so that it stays below.
+- Development copies shared the window name and the registry with the installed Swell. They have their own now
+  (`Software\Swell Dev`), so both can run at once.
+- The program is 33 KB bigger, about 850 KB, so the website says 850 instead of 820. Built for size it would be 743 KB, but a
+  short measurement could not show that it stays as fast, so that is not used.
+
+**Files:** `src/notes.rs`, `src/ui.rs`, `src/ui/page.rs`, `src/draw.rs`, `src/main.rs`, `src/tray.rs`, `src/update.rs`,
+`src/settings.rs`, `src/memory.rs`, `assets/test.*`, `tools/release.ps1`, `tools/changelog.mjs`, `README.md`, `SECURITY.md`, `CHANGELOG.md`, `site/`, `tools/pages/`.
+
+**Checked** on Windows 11, dark and light: every state of the page against a test address that offered 9.8.7 (look, found, updating, failed,
+back), keyboard, wheel, the end of the list, the real GitHub. On Windows 10 (22H2, the laptop): the same states, scrolling, the settings,
+and the message after an update with its click. **Not checked:** `tools/release.ps1` with the real key.

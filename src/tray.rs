@@ -2,7 +2,7 @@
 
 use crate::draw::Gfx;
 use crate::install;
-use crate::update::{self, Version};
+use crate::update;
 use std::sync::OnceLock;
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Gdi::*;
@@ -21,7 +21,7 @@ const THEME: PCWSTR = w!(r"Software\Microsoft\Windows\CurrentVersion\Themes\Pers
 const RUN: PCWSTR = w!(r"Software\Microsoft\Windows\CurrentVersion\Run");
 /// Where Windows keeps which of them were turned off.
 const APPROVED: PCWSTR = w!(r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run");
-const MINE: PCWSTR = w!(r"Software\Swell");
+pub const MINE: PCWSTR = if cfg!(debug_assertions) { w!(r"Software\Swell Dev") } else { w!(r"Software\Swell") };
 
 /// Windows sends this when the taskbar starts again, and then every icon must be added again.
 pub fn taskbar_restarted() -> u32 {
@@ -196,7 +196,7 @@ pub enum Pick {
     Install,
     Look,
     Update,
-    New(Version),
+    New,
     Quit,
 }
 
@@ -214,12 +214,12 @@ pub fn menu(window: HWND) -> Pick {
             Some(version) => {
                 let (text, how) = if update::busy() { ("Updating to", MF_GRAYED) } else { ("Update to", MF_ENABLED) };
                 let _ = AppendMenuW(menu, MF_STRING | how, 8, &HSTRING::from(format!("{text} Swell {version}")));
-                let _ = AppendMenuW(menu, MF_STRING, 9, w!("See what is new"));
             }
             None => {
                 let _ = AppendMenuW(menu, MF_STRING, 10, w!("Look for updates now"));
             }
         }
+        let _ = AppendMenuW(menu, MF_STRING, 9, w!("What changed"));
         let _ = AppendMenuW(menu, MF_SEPARATOR, 0, None);
         if !install::installed() {
             let _ = AppendMenuW(menu, MF_STRING, 12, w!("Install on this computer"));
@@ -239,7 +239,7 @@ pub fn menu(window: HWND) -> Pick {
             4 => Pick::Settings,
             6 => Pick::Quit,
             8 => Pick::Update,
-            9 => offer.map_or(Pick::None, Pick::New),
+            9 => Pick::New,
             10 => Pick::Look,
             12 => Pick::Install,
             _ => Pick::None,

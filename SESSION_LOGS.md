@@ -284,3 +284,14 @@ another sign than the arrow.
 **Checked** on Windows 11, dark and light: every state of the page against a test address that offered 9.8.7 (look, found, updating, failed,
 back), keyboard, wheel, the end of the list, the real GitHub. On Windows 10 (22H2, the laptop): the same states, scrolling, the settings,
 and the message after an update with its click. **Not checked:** `tools/release.ps1` with the real key.
+
+## 2026-12-30 11:15: 0.2.4 released
+
+**Asked for:** "Release 0.2.4".
+
+**Done:** #33 merged into `main` (50c8393) with a merge commit, `swell.exe` and `swell.update` built and signed by `tools/release.ps1`, release
+v0.2.4 and the website published from that commit, `preview` brought up to `main`.
+
+**Checked:** format, lint, 27 tests and the one that is usually left out, the changelog check. The public download is byte for byte what was
+built (870,632 bytes), its signature is valid for `assets/update.key`, `swell.update` has 1,502 bytes (versions before 0.2.4 read 4,096). The
+pages of the website answer, the front page and the changelog are those of `main`. **Not checked:** a running 0.2.3 updating itself to 0.2.4.

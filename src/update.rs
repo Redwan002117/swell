@@ -19,6 +19,8 @@ const FROM: &str = env!("SWELL_FROM");
 const KEY: &[u8] = include_bytes!(env!("SWELL_KEY"));
 /// Swell has no reason to ever be bigger than this.
 const LARGEST: usize = 32 << 20;
+/// Versions before 0.2.4 read no more than 4096 bytes of `swell.update`, so `tools/release.ps1` stays below that.
+const LARGEST_NOTE: usize = 16 << 10;
 const FIRST: Duration = Duration::from_secs(40);
 const EVERY: Duration = Duration::from_secs(6 * 3600);
 /// How long the old program waits for the new one.
@@ -61,6 +63,8 @@ pub struct Offer {
     pub version: Version,
     size: usize,
     sum: String,
+    /// What is new in it, as in `CHANGELOG.md`. Signed like the rest.
+    pub notes: String,
 }
 
 pub enum News {
@@ -80,6 +84,11 @@ struct State {
 }
 static STATE: Mutex<State> = Mutex::new(State { offer: None, busy: false, news: vec![] });
 
+/// What is new in the version that is offered.
+pub fn notes() -> String {
+    STATE.lock().unwrap().offer.as_ref().map(|o| o.notes.clone()).unwrap_or_default()
+}
+
 /// The newer version, if there is one.
 pub fn offered() -> Option<Version> {
     STATE.lock().unwrap().offer.as_ref().map(|o| o.version)
@@ -93,9 +102,8 @@ pub fn news() -> Vec<News> {
     std::mem::take(&mut STATE.lock().unwrap().news)
 }
 
-pub fn page(version: Version) -> String {
-    format!("https://swell.bohuvuj.com/changelog#v{version}")
-}
+/// Every change, with pictures.
+pub const PAGE: PCWSTR = w!("https://swell.bohuvuj.com/changelog");
 
 /// Runs in the background and calls `tell` when there is news.
 pub fn watch(tell: impl Fn() + Send + 'static) {
@@ -122,7 +130,7 @@ pub fn look_now(tell: impl Fn() + Send + 'static) {
 }
 
 fn look(asked: bool, tell: &dyn Fn()) {
-    let answer = fetch(&format!("{FROM}/latest/download/swell.update"), 4096);
+    let answer = fetch(&format!("{FROM}/latest/download/swell.update"), LARGEST_NOTE);
     let offer = match &answer {
         Ok(bytes) => read(bytes, KEY).filter(|o| o.version > Version::own()),
         Err(_) => None,
@@ -175,19 +183,19 @@ pub fn install(tell: impl Fn() + Send + 'static) {
 }
 
 /// Something to say about the version that runs now, once after each update.
-pub fn begin() -> Option<(String, &'static str)> {
+pub fn begin() -> Option<(String, &'static str, bool)> {
     let own = Version::own();
     let ran = tray::version("Ran");
     tray::set_version("Ran", own.pack());
     if let Some(failed) = tray::version("Failed").filter(|f| *f != 0) {
         tray::set_version("Failed", 0);
-        return Some((format!("Swell {} did not start", Version::unpack(failed)), "So the version before it is back."));
+        return Some((format!("Swell {} did not start", Version::unpack(failed)), "So the version before it is back.", false));
     }
     ran.is_some_and(|r| Version::unpack(r) < own)
-        .then(|| (format!("Swell is now {own}"), "Your volumes and settings are as they were."))
+        .then(|| (format!("Swell is now {own}"), "Click here to see what changed.", true))
 }
 
-/// `swell 1.2.3`, `size …`, `sha256 …`, and in the last line the signature of the lines before it.
+/// `swell 1.2.3`, `size …`, `sha256 …`, then what is new since 0.2.4, and in the last line the signature of the lines before it.
 fn read(file: &[u8], key: &[u8]) -> Option<Offer> {
     let text = std::str::from_utf8(file).ok()?;
     let at = text.rfind("sign ")?;
@@ -199,7 +207,8 @@ fn read(file: &[u8], key: &[u8]) -> Option<Offer> {
     let version = Version::parse(lines.next()?.strip_prefix("swell ")?)?;
     let size = lines.next()?.strip_prefix("size ")?.parse().ok().filter(|s| (1..=LARGEST).contains(s))?;
     let sum = lines.next()?.strip_prefix("sha256 ")?.to_string();
-    Some(Offer { version, size, sum })
+    let notes = lines.collect::<Vec<_>>().join("\n");
+    Some(Offer { version, size, sum, notes })
 }
 
 fn sha256(bytes: &[u8]) -> [u8; 32] {
@@ -442,6 +451,8 @@ mod tests {
     fn a_signed_file_is_an_offer() {
         let offer = read(GOOD.as_bytes(), TEST_KEY).unwrap();
         assert_eq!((offer.version, offer.size, offer.sum), (Version(9, 8, 7), 3, hex(&sha256(b"abc"))));
+        let notes = crate::notes::read(&offer.notes);
+        assert_eq!((notes.len(), notes[0].version.as_str(), notes[0].lines.len()), (1, "9.8.7", 2));
         // The same file is worth nothing to the real program.
         assert_eq!(read(GOOD.as_bytes(), KEY), None);
     }
@@ -450,8 +461,16 @@ mod tests {
     fn a_changed_file_is_none() {
         let longer = format!("swell 9.9.9\n{GOOD}");
         let unsigned = GOOD.split("sign ").next().unwrap();
-        for bad in [&GOOD.replace("9.8.7", "9.8.8"), &GOOD.replace("size 3", "size 4"), &longer, unsigned, "", "sign ", "sign é"]
-        {
+        for bad in [
+            &GOOD.replace("9.8.7", "9.8.8"),
+            &GOOD.replace("size 3", "size 4"),
+            &GOOD.replace("Bold", "Bald"),
+            &longer,
+            unsigned,
+            "",
+            "sign ",
+            "sign é",
+        ] {
             assert_eq!(read(bad.as_bytes(), TEST_KEY), None, "{bad}");
         }
     }

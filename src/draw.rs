@@ -301,6 +301,31 @@ impl Gfx {
     }
 }
 
+/// Marks text over several lines among the kept ones, where others have their font.
+const LINES: u8 = u8::MAX;
+
+impl Gfx {
+    /// Text over as many lines as it needs, kept like the short ones.
+    fn lines(&mut self, text: &str, bold: u32, width: f32) -> Option<&IDWriteTextLayout> {
+        let key = (text.to_string(), LINES, 0, width.to_bits(), bold);
+        if !self.texts.contains_key(&key) {
+            let letters: Vec<u16> = text.encode_utf16().collect();
+            let format = &self.fonts[&(Font::Small as u8, Align::Left as u8)];
+            let made = unsafe {
+                let layout = self.write.CreateTextLayout(&letters, format, width, 10_000.).ok()?;
+                layout.SetWordWrapping(DWRITE_WORD_WRAPPING_WRAP).ok()?;
+                layout.SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_NEAR).ok()?;
+                let _ = layout.SetFontWeight(DWRITE_FONT_WEIGHT_SEMI_BOLD, DWRITE_TEXT_RANGE { startPosition: 0, length: bold });
+                layout
+            };
+            self.texts.insert(key.clone(), (made, 0));
+        }
+        let (layout, used) = self.texts.get_mut(&key)?;
+        *used = self.turn;
+        Some(layout)
+    }
+}
+
 impl Painter for Gfx {
     fn fill(&mut self, r: Rect, radius: f32, color: Color) {
         if color.3 > 0.002 && r.w > 0. && r.h > 0. {
@@ -330,6 +355,20 @@ impl Painter for Gfx {
         let Some((layout, used)) = self.texts.get_mut(&key) else { return };
         *used = turn;
         unsafe { self.context.DrawTextLayout(Vector2 { x: r.x, y: r.y }, &*layout, &self.brush, D2D1_DRAW_TEXT_OPTIONS_CLIP) }
+    }
+
+    fn words(&mut self, text: &str, bold: u32, r: Rect, color: Color) {
+        let Some(layout) = self.lines(text, bold, r.w).cloned() else { return };
+        self.ink(color);
+        unsafe { self.context.DrawTextLayout(Vector2 { x: r.x, y: r.y }, &layout, &self.brush, D2D1_DRAW_TEXT_OPTIONS_NONE) }
+    }
+
+    fn tall(&mut self, text: &str, bold: u32, width: f32) -> f32 {
+        let mut about = DWRITE_TEXT_METRICS::default();
+        match self.lines(text, bold, width) {
+            Some(layout) if unsafe { layout.GetMetrics(&mut about) }.is_ok() => about.height.ceil(),
+            _ => 16.,
+        }
     }
 
     fn icon(&mut self, app: &App, r: Rect, alpha: f32) {

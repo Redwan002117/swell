@@ -1,9 +1,12 @@
-//! The settings, as a second page of the flyout.
+//! The settings and what changed, as further pages of the flyout.
 
 use super::*;
 use crate::settings::{Accent, Change, Look, SHORTCUTS, Size, Which};
 
 const ROW: f32 = 44.;
+/// How wide the text about a version is, and how much a list item is moved in.
+const LINE: f32 = WIDTH - PAD * 2. - 12.;
+const DOT: f32 = 16.;
 /// Swell's own colour first.
 pub const COLOURS: [Option<u32>; 7] =
     [None, Some(0x4FD1C5), Some(0x7BD88F), Some(0xF5B84B), Some(0xFF8A7A), Some(0xF28AC9), Some(0xB69CFF)];
@@ -18,13 +21,32 @@ pub enum Switch {
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Link {
+    /// The page with the changes.
+    News,
+    /// Looks for a newer version, or installs it if there is one.
     Update,
+    /// The changelog on the website.
+    Web,
     Mixer,
     Sound,
 }
 
+/// What the button for updates is doing.
+#[derive(Clone, PartialEq, Debug)]
+pub enum Search {
+    Rest,
+    Looking,
+    Newest,
+    Silence,
+    Installing,
+    Failed(String),
+}
+
 impl View {
     pub fn turn_to(&mut self, page: Page) {
+        if page == Page::News && self.releases.is_empty() {
+            self.releases = crate::notes::own();
+        }
         self.page = page;
         self.listening = None;
         self.focus = None;
@@ -36,6 +58,66 @@ impl View {
         self.scroll = Spring::at(0.);
         let snap = std::mem::take(&mut self.snap);
         self.update(snap);
+    }
+
+    pub(super) fn go_back(&mut self) {
+        self.turn_to(if self.page == Page::News { Page::Settings } else { Page::Mixer });
+    }
+
+    /// A newer version, and what its file says about it.
+    pub fn offer(&mut self, version: String, notes: &str) {
+        if self.offer.as_ref() == Some(&version) {
+            return;
+        }
+        self.releases = crate::notes::read(notes).into_iter().filter(|r| r.version == version).collect();
+        self.releases.extend(crate::notes::own());
+        self.tall.clear();
+        self.offer = Some(version);
+    }
+
+    /// Text over several lines is as high as Windows makes it, so that is asked before anything gets its place.
+    pub(super) fn measure(&mut self, p: &mut dyn Painter) {
+        if self.page != Page::News || !self.tall.is_empty() {
+            return;
+        }
+        for (i, release) in self.releases.iter().enumerate() {
+            for (k, line) in release.lines.iter().enumerate() {
+                let h = match line {
+                    Line::Kind(_) => 22.,
+                    Line::Text(text) => p.tall(text, 0, LINE),
+                    Line::Point(text, bold) => p.tall(text, *bold, LINE - DOT),
+                };
+                self.tall.insert((i, k), h);
+            }
+        }
+    }
+
+    /// The button is not there while Swell looks or installs.
+    fn searches(&self) -> bool {
+        matches!(self.search, Search::Looking | Search::Installing)
+    }
+
+    pub(super) fn news_layout(&self) -> (Vec<Item>, f32, f32) {
+        let mut items = vec![];
+        let inner = WIDTH - PAD * 2.;
+        items.push(Item { part: Part::Back, r: rect(PAD, PAD, inner, 32.), scrolls: false });
+        items.push(Item { part: Part::Search, r: rect(PAD, PAD + 40., inner, 60.), scrolls: false });
+        let top = PAD + 112.;
+        let mut y = top;
+        let mut add = |part: Part, h: f32, gap: f32| {
+            items.push(Item { part, r: rect(PAD, y, inner, h), scrolls: true });
+            y += h + gap;
+        };
+        for (i, release) in self.releases.iter().enumerate() {
+            add(Part::Release(i), 26., 4.);
+            for k in 0..release.lines.len() {
+                let last = k + 1 == release.lines.len();
+                add(Part::Line(i, k), self.tall.get(&(i, k)).copied().unwrap_or(16.), if last { 20. } else { 6. });
+            }
+        }
+        let whole = y;
+        let height = whole.min(self.max_height).max(top);
+        (items, height, whole - height)
     }
 
     /// Every app that can be shown or hidden: those here now, and the hidden ones that are not running.
@@ -64,7 +146,7 @@ impl View {
         add(Part::Switch(Switch::Start), ROW, 6.);
         add(Part::Switch(Switch::Remember), ROW, 6.);
         add(Part::Switch(Switch::Updates), ROW, 6.);
-        add(Part::Link(Link::Update), ROW, 10.);
+        add(Part::Link(Link::News), ROW, 10.);
         add(Part::Title("Look"), 24., 4.);
         add(Part::Looks, ROW, 6.);
         add(Part::Sizes, ROW, 6.);
@@ -102,9 +184,23 @@ impl View {
                 let button = rect(r.x, r.y, 32., 32.);
                 p.fill(button, 16., t.hover.fade(hover * 1.6));
                 p.text("\u{E72B}", Font::GlyphSmall, Align::Center, button, t.quiet.mix(t.text, hover));
-                p.text("Settings", Font::Title, Align::Left, rect(r.x + 40., r.y, 160., r.h), t.text);
-                let version = concat!("Swell ", env!("CARGO_PKG_VERSION"));
-                p.text(version, Font::Small, Align::Right, rect(r.x + 160., r.y, r.w - 164., r.h), t.quiet);
+                let settings = self.page == Page::Settings;
+                let name = if settings { "Settings" } else { "What changed" };
+                p.text(name, Font::Title, Align::Left, rect(r.x + 40., r.y, 160., r.h), t.text);
+                if settings {
+                    let version = concat!("Swell ", env!("CARGO_PKG_VERSION"));
+                    p.text(version, Font::Small, Align::Right, rect(r.x + 160., r.y, r.w - 164., r.h), t.quiet);
+                } else {
+                    let hit = Hit::Link(Link::Web);
+                    let hover = self.hover(&hit, dt);
+                    let button = rect(r.x + r.w - 116., r.y, 116., r.h);
+                    p.fill(button, 16., t.tile);
+                    p.fill(button, 16., t.hover.fade(hover * 1.6));
+                    p.text("All versions", Font::Small, Align::Left, rect(button.x + 14., r.y, 80., r.h), t.text);
+                    p.text("\u{E8A7}", Font::GlyphSmall, Align::Center, rect(button.x + 86., r.y, 22., r.h), t.quiet);
+                    self.hits.push((button, hit.clone()));
+                    self.ring(p, button, 16., &hit);
+                }
                 self.hits.push((button, Hit::Back));
                 self.ring(p, button, 16., &Hit::Back);
             }
@@ -164,21 +260,94 @@ impl View {
                 let hit = Hit::Link(*link);
                 let hover = self.hover(&hit, dt);
                 let name = match (link, &self.offer) {
-                    (Link::Update, Some(version)) => format!("Update to Swell {version}"),
-                    (Link::Update, None) => "Look for updates now".into(),
+                    (Link::News, Some(version)) => format!("Swell {version} is here"),
+                    (Link::News, None) => "Updates and what changed".into(),
+                    (Link::Update | Link::Web, _) => return,
                     (Link::Mixer, _) => "Volume mixer of Windows".into(),
                     (Link::Sound, _) => "Sound settings of Windows".into(),
                 };
-                let new = *link == Link::Update && self.offer.is_some();
+                let new = *link == Link::News && self.offer.is_some();
                 p.fill(r, 15., if new { t.accent.fade(0.24) } else { t.tile }.fade(a));
                 p.fill(r, 15., t.hover.fade(hover * a));
                 p.text(&name, Font::Body, Align::Left, rect(r.x + 14., r.y, r.w - 60., r.h), t.text.fade(a));
                 let arrow = rect(r.x + r.w - 38., r.y, 28., r.h);
-                p.text("\u{E76C}", Font::GlyphSmall, Align::Center, arrow, t.quiet.fade(a));
+                // An arrow stays inside Swell, the other sign opens something else.
+                let sign = if *link == Link::News { "\u{E76C}" } else { "\u{E8A7}" };
+                p.text(sign, Font::GlyphSmall, Align::Center, arrow, t.quiet.fade(a));
                 self.push_within(r, hit.clone(), within);
                 self.ring(p, r, 15., &hit);
             }
+            Part::Search => self.search_row(p, r, a, dt),
+            Part::Release(i) => {
+                let Some(release) = self.releases.get(*i) else { return };
+                let own = release.version == env!("CARGO_PKG_VERSION");
+                let name = format!("Swell {}", release.version);
+                let when = if own { format!("You have this one, {}", release.date) } else { release.date.clone() };
+                p.text(&name, Font::Title, Align::Left, rect(r.x + 4., r.y, 110., r.h), t.text.fade(a));
+                p.text(&when, Font::Small, Align::Right, rect(r.x + 114., r.y, r.w - 118., r.h), t.quiet.fade(a));
+                let hit = Hit::Release(*i);
+                self.ring(p, rect(r.x - 4., r.y, r.w + 8., r.h), 10., &hit);
+                if self.focus.as_ref() == Some(&hit) {
+                    self.push_within(r, hit, within);
+                }
+            }
+            Part::Line(i, k) => {
+                let Some(line) = self.releases.get(*i).and_then(|r| r.lines.get(*k)) else { return };
+                let words = rect(r.x + 4., r.y, LINE, r.h);
+                match line {
+                    Line::Kind(text) => {
+                        // Green, blue and amber as a dot; the word itself stays readable in both themes.
+                        let color = match text.as_str() {
+                            "Added" => Color::hex(0x35B97F, 1.),
+                            "Changed" => Color::hex(0x5B8DF6, 1.),
+                            "Fixed" => Color::hex(0xF0A020, 1.),
+                            _ => t.quiet,
+                        };
+                        let label = rect(words.x - 2., words.y, 30. + text.len() as f32 * 6.8, 22.);
+                        p.fill(label, 11., color.fade(0.22 * a));
+                        p.fill(rect(label.x + 9., label.y + 8., 6., 6.), 3., color.fade(a));
+                        p.text(text, Font::Small, Align::Left, rect(label.x + 21., label.y, label.w - 21., 22.), t.text.fade(a));
+                    }
+                    Line::Text(text) => p.words(text, 0, words, t.text.fade(a)),
+                    Line::Point(text, bold) => {
+                        p.fill(rect(words.x + 2., words.y + 6., 5., 5.), 2.5, t.accent.fade(a));
+                        let words = rect(words.x + DOT, words.y, words.w - DOT, words.h);
+                        p.words(text, *bold, words, t.text.fade(0.92 * a));
+                    }
+                }
+            }
             _ => {}
+        }
+    }
+
+    /// What Swell knows about updates, and the button beside it.
+    fn search_row(&mut self, p: &mut dyn Painter, r: Rect, a: f32, dt: f32) {
+        let t = self.theme;
+        let own = env!("CARGO_PKG_VERSION");
+        let (title, text, button) = match (&self.search, &self.offer) {
+            (Search::Installing, _) => ("Updating".into(), "Swell comes back in a few seconds".into(), None),
+            (Search::Looking, _) => ("Looking for updates".into(), "This takes a moment".into(), None),
+            (Search::Failed(why), _) => ("The update did not work".into(), why.clone(), Some("Try again")),
+            (_, Some(version)) => (format!("Swell {version} is here"), format!("You have {own}"), Some("Update")),
+            (Search::Silence, _) => ("No answer about updates".into(), "GitHub can't be reached".into(), Some("Try again")),
+            (Search::Newest, _) => ("Swell is up to date".into(), format!("{own} is the newest version"), Some("Look again")),
+            (Search::Rest, _) => (format!("Swell {own}"), "Is there a newer one?".to_string(), Some("Look now")),
+        };
+        let new = self.glide("new version".into(), self.offer.is_some() as u8 as f32, 0., dt, 20.);
+        p.fill(r, 18., t.tile.fade(a));
+        p.fill(r, 18., t.accent.fade(0.18 * new * a));
+        let words = rect(r.x + 16., r.y, r.w - if button.is_some() { 126. } else { 32. }, r.h);
+        p.text(&title, Font::Title, Align::Left, rect(words.x, r.y + 11., words.w, 20.), t.text.fade(a));
+        p.text(&text, Font::Small, Align::Left, rect(words.x, r.y + 31., words.w, 17.), t.quiet.fade(a));
+        if let Some(name) = button {
+            let hit = Hit::Link(Link::Update);
+            let hover = self.hover(&hit, dt);
+            let pill = rect(r.x + r.w - 104., r.y + 13., 92., 34.);
+            p.fill(pill, 17., t.accent.fade(a));
+            p.fill(pill, 17., t.hover.fade(hover * 1.6 * a));
+            p.text(name, Font::Body, Align::Center, pill, t.ink.fade(a));
+            self.hits.push((pill, hit.clone()));
+            self.ring(p, pill, 17., &hit);
         }
     }
 
@@ -278,6 +447,7 @@ impl View {
     /// What Tab reaches in this part.
     pub(super) fn setting_stops(&self, part: &Part) -> Vec<Hit> {
         match part {
+            Part::Back if self.page == Page::News => vec![Hit::Back, Hit::Link(Link::Web)],
             Part::Back => vec![Hit::Back],
             Part::Switch(switch) => vec![Hit::Switch(*switch)],
             Part::Looks => [Look::Windows, Look::Light, Look::Dark].map(Hit::Look).to_vec(),
@@ -287,6 +457,8 @@ impl View {
             Part::Keys(which) => vec![Hit::Keys(*which)],
             Part::Known(key, name) => vec![Hit::Known(key.clone(), name.clone())],
             Part::Link(link) => vec![Hit::Link(*link)],
+            Part::Search if !self.searches() => vec![Hit::Link(Link::Update)],
+            Part::Release(i) => vec![Hit::Release(*i)],
             _ => vec![],
         }
     }
@@ -294,10 +466,20 @@ impl View {
     pub(super) fn press_setting(&mut self, hit: &Hit) -> Vec<Action> {
         let change = match hit.clone() {
             Hit::Back => {
-                self.turn_to(Page::Mixer);
+                self.go_back();
                 return vec![];
             }
-            Hit::Link(link) => return vec![Action::Link(link)],
+            Hit::Link(Link::News) => {
+                self.turn_to(Page::News);
+                return vec![];
+            }
+            Hit::Link(Link::Update) if self.searches() => return vec![],
+            Hit::Link(link) => {
+                if link == Link::Update {
+                    self.search = if self.offer.is_some() { Search::Installing } else { Search::Looking };
+                }
+                return vec![Action::Link(link)];
+            }
             Hit::Keys(which) => {
                 self.listening = Some(which);
                 self.wrong_keys = false;

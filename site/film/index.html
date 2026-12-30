@@ -26,24 +26,26 @@
 <header class="wrap"><nav class="gloss" aria-label="Main">
   <a class="name" href="/#top"><img src="/icon.png" alt="" width="28" height="28">Swell</a>
   <a class="link" href="/film" aria-current="page">Film</a>
-  <a class="link" href="/#does">What it does</a>
-  <a class="link" href="/#get">Get it</a>
-  <a class="link" href="/#part">Take part</a>
+  <a class="link" href="/features">What it does</a>
+  <a class="link" href="/download">Get it</a>
+  <a class="link" href="/contribute">Take part</a>
   <a class="link" href="/changelog">Changelog</a>
   <a class="link" href="https://github.com/Redwan002117/swell" target="_blank" rel="noopener">GitHub</a>
-  <a class="btn main" href="/#get">Download</a>
-</nav></header>
+  <button class="menu" type="button" popovertarget="menu">Menu</button>
+  <a class="btn main pc" href="https://github.com/Redwan002117/swell/releases/latest/download/swell.exe">Download</a><a class="btn main phone" href="/download">Download</a>
+</nav>
+<div class="gloss" id="menu" popover><a href="/film" aria-current="page">Film</a><a href="/features">What it does</a><a href="/download">Get it</a><a href="/contribute">Take part</a><a href="/changelog">Changelog</a><a href="https://github.com/Redwan002117/swell" target="_blank" rel="noopener">GitHub</a></div></header>
 
 <main id="main" class="wrap">
 <div class="intro film-top" id="top"><h1>Meet Swell</h1><p>What it does, in 50 seconds. Choose a chapter to jump to it.</p></div>
-  <div class="film gloss">
+  <div class="slot"><div class="film gloss">
     <video controls playsinline preload="none" width="1280" height="720" poster="/film/poster.jpg" aria-label="Meet Swell, a film of 50 seconds">
       <source src="/film/meet-swell.mp4" type="video/mp4">
       <track kind="captions" src="/film/meet-swell.vtt" srclang="en" label="English">
     </video>
     <button class="btn plain gloss hear" type="button" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/></svg>Turn on the sound</button>
     <button class="play" type="button" aria-label="Play the film" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.500 5.600v12.800a.8.8 0 0 0 1.200.7l10.200-6.400a.8.8 0 0 0 0-1.400L9.700 4.900a.8.8 0 0 0-1.200.7z"/></svg></button>
-  </div>
+  </div></div>
 <ol class="chapters"><li><button class="gloss" type="button" data-at="0"><time>0:00</time><b>A lot of sound</b>Every app makes its own.</button></li><li><button class="gloss" type="button" data-at="7.5"><time>0:07</time><b>Meet Swell</b>One mixer for all of them.</button></li><li><button class="gloss" type="button" data-at="11"><time>0:11</time><b>Turn down just one</b>The rest stays as it is.</button></li><li><button class="gloss" type="button" data-at="14.9"><time>0:14</time><b>Mute with a click</b>On the icon of the app.</button></li><li><button class="gloss" type="button" data-at="18.6"><time>0:18</time><b>An output for each app</b>Music here, your call there.</button></li><li><button class="gloss" type="button" data-at="28.5"><time>0:28</time><b>In your colour</b>And in your size, light or dark.</button></li><li><button class="gloss" type="button" data-at="36.5"><time>0:36</time><b>820 KB</b>That is the whole app.</button></li><li><button class="gloss" type="button" data-at="41"><time>0:41</time><b>Free</b>No ads, no account, open source.</button></li></ol>
 <div class="next gloss"><div><h2>Now try it yourself</h2><p>The mixer on the front page works, with sound. The real one is a free download.</p></div><div class="acts"><a class="btn main" href="https://github.com/Redwan002117/swell/releases/latest/download/swell.exe">Download Swell</a><a class="btn plain gloss" href="/">Try the mixer</a></div></div>
 <p class="thanks">The voice is made by a computer. Music: <a href="https://opengameart.org/content/funky-house" target="_blank" rel="noopener">Funky House</a> by Of Far Different Nature, free for any use (CC0).</p>
@@ -51,7 +53,7 @@
 
 <footer class="wrap"><div class="foot gloss">
   <div class="about"><a class="name" href="/#top"><img src="/icon.png" alt="" width="28" height="28">Swell</a><p>A volume mixer for the Windows tray, made by <a href="https://bohuvuj.com/" target="_blank" rel="noopener">Bohuvuj</a>.</p></div>
-  <nav aria-label="Swell"><h2>Swell</h2><a href="/film">Film</a><a href="/#does">What it does</a><a href="/#get">Download</a><a href="/changelog">Changelog</a><a href="https://github.com/Redwan002117/swell/wiki" target="_blank" rel="noopener">Help</a></nav>
+  <nav aria-label="Swell"><h2>Swell</h2><a href="/film">Film</a><a href="/features">What it does</a><a href="/download">Download</a><a href="/contribute">Take part</a><a href="/changelog">Changelog</a><a href="https://github.com/Redwan002117/swell/wiki" target="_blank" rel="noopener">Help</a></nav>
   <nav aria-label="Project"><h2>Project</h2><a href="https://github.com/Redwan002117/swell" target="_blank" rel="noopener">Source code</a><a href="https://github.com/Redwan002117/swell/issues/new?template=bug.yml" target="_blank" rel="noopener">Report a bug</a><a href="https://github.com/Redwan002117/swell/issues" target="_blank" rel="noopener">All reports</a><a href="https://github.com/Redwan002117/swell/blob/main/SECURITY.md" target="_blank" rel="noopener">Security</a><a href="https://github.com/Redwan002117/swell/blob/main/LICENSE" target="_blank" rel="noopener">MIT licence</a></nav>
   <nav aria-label="Contact"><h2>Contact</h2><a href="mailto:redwan@bohuvuj.com">redwan@bohuvuj.com</a><a href="https://github.com/Redwan002117" target="_blank" rel="noopener">@Redwan002117</a><a href="https://bohuvuj.com/" target="_blank" rel="noopener">bohuvuj.com</a></nav>
   <p class="end">© 2026 Redwan Rashid Rico and Bohuvuj. Windows is a trademark of Microsoft. Swell is not connected to Microsoft.</p>

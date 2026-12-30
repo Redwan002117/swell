@@ -377,3 +377,13 @@ at negative places; swapped buttons; 160 taps and 12,688 new icons without a lea
 any moment; updating plain, with the menu open, with 3 more starts, in a locked folder. 29 tests, lint, format. Program 753,152 bytes (735.5 KB) before signing.
 The tests had muted the sound and moved Spotify to 50 %; both were put back, and Smooth was started again.
 **Not checked:** Windows 10 (the laptop was off), another scale for real, a real restart of the sound service.
+
+## 2026-12-30 23:40: 0.2.7 tested on Windows 10
+
+On the laptop (Windows 10, build 19045), beside the installed 0.2.5, with a debug build of the same code. No program code changed.
+
+**With Smooth and on the Windows taskbar, which is on the right side there:** real clicks open and close it, holding the button closes it
+and it stays closed, a click elsewhere closes it, right click opens the menu at the icon. The flyout stands beside the taskbar.
+**Also:** a new taskbar, 4 starts at once leave one copy, 60 taps without a leak, 0 % while closed, ending with the menu open.
+**Updating** from an own test server to a newer test version, plain and with the menu open (what kept the old version running before): both work.
+Test files, task and settings removed; Smooth and the taskbar setting are as before. Not checked: the real published update, another scale.

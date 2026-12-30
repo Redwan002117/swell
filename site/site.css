@@ -33,6 +33,8 @@ nav a.link { color: var(--ink); text-decoration: none; font-weight: 500; padding
 .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 52px; padding: 0 24px; border-radius: 18px; font: 600 1.0625rem var(--body); text-decoration: none; cursor: pointer; transition: transform .16s var(--out), box-shadow .2s ease }
 .btn:active { transform: scale(.97) }
 .btn.main { color: #fff; border: 1px solid #2450bd; background: linear-gradient(180deg, #5d8bf5, #2f62dd 62%, #2a58cb); box-shadow: inset 0 1px 0 rgba(255,255,255,.6), 0 14px 28px -12px rgba(47,98,221,.75) }
+/* Download in the bar starts the file on a computer. A phone can't use it and gets the page that explains it. */
+.phone { display: none } @media not all and (hover: hover) and (pointer: fine) { .btn.pc { display: none } .btn.phone { display: inline-flex } }
 nav .btn { min-height: 44px; padding: 0 18px; border-radius: 16px; font-size: 1rem }
 .btn.plain { color: var(--ink) }
 

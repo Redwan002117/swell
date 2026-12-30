@@ -83,7 +83,7 @@ impl View {
         for (i, release) in self.releases.iter().enumerate() {
             for (k, line) in release.lines.iter().enumerate() {
                 let h = match line {
-                    Line::Kind(_) => 20.,
+                    Line::Kind(_) => 22.,
                     Line::Text(text) => p.tall(text, 0, LINE),
                     Line::Point(text, bold) => p.tall(text, *bold, LINE - DOT),
                 };
@@ -115,8 +115,7 @@ impl View {
                 add(Part::Line(i, k), self.tall.get(&(i, k)).copied().unwrap_or(16.), if last { 20. } else { 6. });
             }
         }
-        add(Part::Link(Link::Web), ROW, 0.);
-        let whole = y + PAD;
+        let whole = y;
         let height = whole.min(self.max_height).max(top);
         (items, height, whole - height)
     }
@@ -191,6 +190,16 @@ impl View {
                 if settings {
                     let version = concat!("Swell ", env!("CARGO_PKG_VERSION"));
                     p.text(version, Font::Small, Align::Right, rect(r.x + 160., r.y, r.w - 164., r.h), t.quiet);
+                } else {
+                    let hit = Hit::Link(Link::Web);
+                    let hover = self.hover(&hit, dt);
+                    let button = rect(r.x + r.w - 116., r.y, 116., r.h);
+                    p.fill(button, 16., t.tile);
+                    p.fill(button, 16., t.hover.fade(hover * 1.6));
+                    p.text("All versions", Font::Small, Align::Left, rect(button.x + 14., r.y, 80., r.h), t.text);
+                    p.text("\u{E8A7}", Font::GlyphSmall, Align::Center, rect(button.x + 86., r.y, 22., r.h), t.quiet);
+                    self.hits.push((button, hit.clone()));
+                    self.ring(p, button, 16., &hit);
                 }
                 self.hits.push((button, Hit::Back));
                 self.ring(p, button, 16., &Hit::Back);
@@ -253,8 +262,7 @@ impl View {
                 let name = match (link, &self.offer) {
                     (Link::News, Some(version)) => format!("Swell {version} is here"),
                     (Link::News, None) => "Updates and what changed".into(),
-                    (Link::Web, _) => "All changes on the website".into(),
-                    (Link::Update, _) => return,
+                    (Link::Update | Link::Web, _) => return,
                     (Link::Mixer, _) => "Volume mixer of Windows".into(),
                     (Link::Sound, _) => "Sound settings of Windows".into(),
                 };
@@ -278,7 +286,7 @@ impl View {
                 p.text(&name, Font::Title, Align::Left, rect(r.x + 4., r.y, 110., r.h), t.text.fade(a));
                 p.text(&when, Font::Small, Align::Right, rect(r.x + 114., r.y, r.w - 118., r.h), t.quiet.fade(a));
                 let hit = Hit::Release(*i);
-                self.ring(p, r, 10., &hit);
+                self.ring(p, rect(r.x - 4., r.y, r.w + 8., r.h), 10., &hit);
                 if self.focus.as_ref() == Some(&hit) {
                     self.push_within(r, hit, within);
                 }
@@ -287,7 +295,19 @@ impl View {
                 let Some(line) = self.releases.get(*i).and_then(|r| r.lines.get(*k)) else { return };
                 let words = rect(r.x + 4., r.y, LINE, r.h);
                 match line {
-                    Line::Kind(text) => p.text(text, Font::Small, Align::Left, words, t.quiet.fade(a)),
+                    Line::Kind(text) => {
+                        // Green, blue and amber as a dot; the word itself stays readable in both themes.
+                        let color = match text.as_str() {
+                            "Added" => Color::hex(0x35B97F, 1.),
+                            "Changed" => Color::hex(0x5B8DF6, 1.),
+                            "Fixed" => Color::hex(0xF0A020, 1.),
+                            _ => t.quiet,
+                        };
+                        let label = rect(words.x - 2., words.y, 30. + text.len() as f32 * 6.8, 22.);
+                        p.fill(label, 11., color.fade(0.22 * a));
+                        p.fill(rect(label.x + 9., label.y + 8., 6., 6.), 3., color.fade(a));
+                        p.text(text, Font::Small, Align::Left, rect(label.x + 21., label.y, label.w - 21., 22.), t.text.fade(a));
+                    }
                     Line::Text(text) => p.words(text, 0, words, t.text.fade(a)),
                     Line::Point(text, bold) => {
                         p.fill(rect(words.x + 2., words.y + 6., 5., 5.), 2.5, t.accent.fade(a));
@@ -427,6 +447,7 @@ impl View {
     /// What Tab reaches in this part.
     pub(super) fn setting_stops(&self, part: &Part) -> Vec<Hit> {
         match part {
+            Part::Back if self.page == Page::News => vec![Hit::Back, Hit::Link(Link::Web)],
             Part::Back => vec![Hit::Back],
             Part::Switch(switch) => vec![Hit::Switch(*switch)],
             Part::Looks => [Look::Windows, Look::Light, Look::Dark].map(Hit::Look).to_vec(),

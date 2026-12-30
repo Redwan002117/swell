@@ -1,9 +1,10 @@
-// Makes site/changelog/index.html from CHANGELOG.md, and site/film/index.html from the chapters below.
-//   node tools/changelog.mjs           writes both pages
+// Makes the pages of the website next to the front page: the changelog from CHANGELOG.md, the film from the chapters below,
+// and the ones in tools/pages. Their bar, footer and rules come from the front page.
+//   node tools/changelog.mjs           writes them all
 //   node tools/changelog.mjs --check   fails if one of them is not up to date
 //   node tools/changelog.mjs --notes 0.2.2   prints that version, for its release on GitHub
 //   node tools/changelog.mjs --signed 0.2.4   the same, short, for swell.update, which running copies show
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 const root = new URL('..', import.meta.url), read = f => readFileSync(new URL(f, root), 'utf8').replace(/\r\n/g, '\n');
 const PAGE = 'site/changelog/index.html', REPO = 'https://github.com/Redwan002117/swell';
@@ -55,7 +56,7 @@ ${shot ? `<div class="shown"><div class="parts">\n${groups.map(group).join('\n')
 const front = read('site/index.html');
 const cut = (from, to) => { const a = front.indexOf(from), b = front.indexOf(to, a); if (a < 0 || b < 0) stop(`site/index.html has no ${from}`); return front.slice(a, b + to.length) };
 const home = t => t.replaceAll('href="#', 'href="/#').replaceAll('src="icon.png"', 'src="/icon.png"');
-const here = (t, path) => t.replace(`class="link" href="${path}"`, `class="link" href="${path}" aria-current="page"`);
+const here = (t, path) => t.replaceAll(`class="link" href="${path}"`, `class="link" href="${path}" aria-current="page"`);
 const shell = ({ path, title, about, share, image = 'og.png', head = '', main, foot = '' }) => `<!doctype html>
 <html lang="en">
 <head>
@@ -81,7 +82,7 @@ ${cut('<meta http-equiv="Content-Security-Policy"', '>')}
 <body class="calm">
 <a class="skip" href="#main">Skip to the content</a>
 
-${here(home(cut('<header', '</header>')), path)}
+${here(home(cut('<header', '</header>')), path).replaceAll(`<a href="${path}"`, `<a href="${path}" aria-current="page"`)}
 
 ${main}
 
@@ -108,14 +109,23 @@ ${versions.map(release).join('\n')}
     foot: '\n\n<script src="/film.js" type="module"></script>',
     main: `<main id="main" class="wrap">
 <div class="intro film-top" id="top"><h1>Meet Swell</h1><p>What it does, in 50 seconds. Choose a chapter to jump to it.</p></div>
-${cut('  <div class="film gloss">', '</button>\n  </div>')}
+${cut('  <div class="slot"', '</button>\n  </div></div>').replace(' data-grow', '')}
 <ol class="chapters">${chapters.map(([at, name, line]) => `<li><button class="gloss" type="button" data-at="${at}"><time>${clock(at)}</time><b>${safe(name)}</b>${safe(line)}</button></li>`).join('')}</ol>
 <div class="next gloss"><div><h2>Now try it yourself</h2><p>The mixer on the front page works, with sound. The real one is a free download.</p></div><div class="acts"><a class="btn main" href="${REPO}/releases/latest/download/swell.exe">Download Swell</a><a class="btn plain gloss" href="/">Try the mixer</a></div></div>
 <p class="thanks">The voice is made by a computer. Music: <a href="https://opengameart.org/content/funky-house" target="_blank" rel="noopener">Funky House</a> by Of Far Different Nature, free for any use (CC0).</p>
 </main>`,
   }),
 };
+
+// The other pages. Their first line is: path | title | description | text for sharing.
+const clip = (_, name, text) => `<div class="media gloss"><video class="clip" muted loop playsinline preload="none" width="960" height="540" poster="/clips/${name}.jpg" aria-label="${text}"><source src="/clips/${name}.mp4" type="video/mp4"></video></div>`;
+for (const name of ['features', 'download', 'contribute']) {
+  const [first, ...rest] = read(`tools/pages/${name}.html`).trim().split('\n'), [path, title, about, share] = first.replace(/^<!-- | -->$/g, '').split(' | ');
+  const main = rest.join('\n').replace(/<!--clip (\w+) \| (.+?)-->/g, clip).replace('<!--version-->', versions[0].version).replace('<!--three-->', () => cut('  <div class="three">', 'Share an idea</a></div>\n  </div>'))
+    .replace('<!--people-->', () => cut('<section id="people">', '</section>').replace('<div class="wrap">', '<div>').replaceAll('src="people/', 'src="/people/'));
+  pages[`site/${name}/index.html`] = shell({ path, title, about, share, main, foot: '\n\n<script src="/pages.js" type="module"></script>' });
+}
 for (const [file, page] of Object.entries(pages)) {
-  if (mode === '--check') { if (read(file) !== page) stop(`${file} is old. Run: node tools/changelog.mjs`); console.log(`${file} is up to date.`) }
-  else { writeFileSync(new URL(file, root), page); console.log(`${file} written`) }
+  if (mode === '--check') { if (!existsSync(new URL(file, root)) || read(file) !== page) stop(`${file} is old. Run: node tools/changelog.mjs`); console.log(`${file} is up to date.`) }
+  else { mkdirSync(new URL('.', new URL(file, root)), { recursive: true }); writeFileSync(new URL(file, root), page); console.log(`${file} written`) }
 }

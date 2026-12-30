@@ -3,7 +3,7 @@
 
 #[derive(Clone, PartialEq, Debug)]
 pub enum Line {
-    /// "New", "Better", "Fixed".
+    /// "Added", "Changed", "Fixed".
     Kind(String),
     Text(String),
     /// An item of a list, and how many of its letters are bold, from the start.
@@ -17,9 +17,14 @@ pub struct Release {
     pub lines: Vec<Line>,
 }
 
-/// Every version up to this one, the newest first.
+/// The page shows this many versions. The website has all of them.
+const RECENT: usize = 3;
+
+/// The recent versions up to this one, the newest first.
 pub fn own() -> Vec<Release> {
-    read(include_str!("../CHANGELOG.md"))
+    let mut all = read(include_str!("../CHANGELOG.md"));
+    all.truncate(RECENT);
+    all
 }
 
 pub fn read(text: &str) -> Vec<Release> {
@@ -102,7 +107,8 @@ mod tests {
     fn this_version_says_what_changed() {
         let all = own();
         assert_eq!(all[0].version, env!("CARGO_PKG_VERSION"), "CHANGELOG.md begins with the version in Cargo.toml");
-        for release in all {
+        assert_eq!(all.len(), RECENT);
+        for release in read(include_str!("../CHANGELOG.md")) {
             assert!(!release.lines.is_empty() && release.date.contains(' '), "{}", release.version);
         }
     }

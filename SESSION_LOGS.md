@@ -240,3 +240,44 @@ picture at the top instead of two, moving, linked to `/film`. **Found and fixed 
 wrapped on tablets; the headline jumped when outputs opened. **Files:** `site/index.html`, `site/site.css`, `site/site.js`,
 `site/film.js`, `site/film/`, `tools/changelog.mjs` (makes both pages), `docs/film.webp`, `README.md`. **Checked:** 360 to 1280 pixels
 wide, with the security rules of the real host, sound allowed and refused, less motion, no errors in the console, 24 tests.
+
+## 2026-12-30: The film floats along, and three pages in detail
+
+**Asked for:** more moving pictures at the start of the README, the film shrinking into a bubble when the page is scrolled, animation on
+scroll, and pages of their own with more detail for "What it does", "Get it" and "Take part". **Done:** the film shrinks as far as you
+scroll and rests in the corner with buttons for play, sound and close; a click on it leads back. The pages `/features`, `/download` and
+`/contribute`, written in `tools/pages/` and made by `tools/changelog.mjs`, with short silent clips. The bar on small screens has a menu
+instead of missing links. Parts settle into place while scrolling, only where the browser can do it and nobody asked for less motion.
+README: three moving pictures under the film, and the settings picture sits beside its text (it left a big hole before).
+**Found and fixed on the way:** on phones the film shrank before it had left the screen; the bar was 18 pixels too wide at 320; an error
+in the console when play was followed at once by pause. **Files:** `site/index.html`, `site/site.css`, `site/film.js`, `site/pages.js`,
+`site/clips/`, `site/features/`, `site/download/`, `site/contribute/`, `tools/changelog.mjs`, `tools/pages/`, `docs/`, `README.md`.
+**Checked:** all six pages at 320 to 1280 pixels wide, the bubble with a mouse wheel at 1280 and 375, with less motion, with the security
+rules of the real host, no errors in the console, fmt, clippy, 24 tests, changelog check.
+**Also (download count):** the badge in the README said 37, the website 20. The badge counted `swell.update` too, the small file that
+Swell reads to look for updates. It now takes the number of the website, which counts only `swell.exe`.
+**Also (links):** "Download" and "Get Swell" only jumped down the front page. Now "Download" starts the file (on a phone it opens
+`/download`) and "Get Swell" opens `/download`. The star count led to a page that GitHub shows only to people who are signed in; it leads
+to the project now. **Checked:** every link on all six pages, on a computer and a phone.
+
+## 2026-12-30: what changed, inside Swell (0.2.4, not released yet)
+
+**Asked for:** "changelogs / what changed inside the app, arrow button functionality". The row "Look for updates now" had an
+arrow that led nowhere.
+
+**Made:** the row is now "Updates and what changed" and opens a page: what Swell knows about updates, with a button, and
+below it what was added, changed and fixed in the three newest versions. "All versions" leads to the changelog on
+the website, as the user asked. The program carries `CHANGELOG.md`; the text about a newer version comes signed
+in `swell.update`. The tray menu, and the message after an update, open the same page. Rows that open something outside of Swell have
+another sign than the arrow.
+
+**Found on the way**
+- Versions up to 0.2.3 read at most 4096 bytes of `swell.update`. `tools/release.ps1` cuts the notes so that it stays below.
+- Development copies shared the window name and the registry with the installed Swell. They have their own now
+  (`Software\Swell Dev`), so both can run at once.
+
+**Files:** `src/notes.rs`, `src/ui.rs`, `src/ui/page.rs`, `src/draw.rs`, `src/main.rs`, `src/tray.rs`, `src/update.rs`,
+`src/settings.rs`, `src/memory.rs`, `assets/test.*`, `tools/release.ps1`, `tools/changelog.mjs`, `README.md`, `SECURITY.md`, `CHANGELOG.md`, `site/`, `tools/pages/`.
+
+**Checked** on Windows 11, dark and light: every state of the page against a test address that offered 9.8.7 (look, found, updating, failed,
+back), keyboard, wheel, the end of the list, the real GitHub. **Not checked:** Windows 10, `tools/release.ps1` with the real key, and the message after an update.

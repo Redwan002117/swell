@@ -3,6 +3,7 @@
 # notes.md is the text for the release, from CHANGELOG.md.
 param([string]$To = "$PSScriptRoot\..\target\ship")
 $ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false) # what node prints
 $here = (Resolve-Path "$PSScriptRoot\..").Path
 Set-Location $here
 

@@ -1186,6 +1186,7 @@ mod tests {
             let focus = v.focus.clone().unwrap();
             assert!(v.hits.iter().any(|(_, h)| *h == focus), "{focus:?} is in view");
         }
+        assert!(matches!(&v.press(&Hit::Link(Link::Web))[..], [Action::Link(Link::Web)]));
         // The button looks once, and is gone while it does.
         v.turn_to(Page::News);
         draw(&mut v);

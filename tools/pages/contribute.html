@@ -1,0 +1,35 @@
+<!-- /contribute | Take part in Swell | Report a bug, suggest something, or change the code of Swell. How to do each of them, and what helps the most. | Report a bug, suggest something, or change the code. -->
+<main id="main" class="wrap">
+<div class="intro" id="top"><h1>Take part</h1><p>Swell gets better with every report. You don’t have to write code, and a few lines are enough.</p></div>
+
+<!--three-->
+
+<section id="report"><div class="head"><h2>A report that gets fixed fast</h2><p>The form asks for these. Leave out what you don’t know.</p></div>
+<div class="two">
+<div class="card gloss"><h3>What helps the most</h3><ul class="ticks"><li><b>What you did,</b> what you expected, and what Swell did instead.</li><li><b>The version of Swell.</b> It is at the top of the settings.</li><li><b>Your Windows.</b> Press <kbd>Win</kbd> <kbd>R</kbd> and type <code>winver</code>.</li><li><b>The app or headset</b> it happens with.</li><li><b>A picture,</b> if it can be seen.</li></ul></div>
+<div class="card gloss"><h3>For problems with sound</h3><p>Open a terminal where <code>swell.exe</code> is and add what this prints.</p><pre>swell.exe --list | more</pre><button class="copy" type="button">Copy the line</button><p>It lists your sound devices and the programs that play. Read it before you post it, and take out what is nobody’s business.</p></div>
+</div></section>
+
+<section id="code"><div class="head"><h2>Change the code</h2><p>Swell is written in Rust, about as small as such a program can be. Changes of every size are welcome.</p></div>
+<ol class="steps">
+<li class="card gloss"><h3>Start from preview</h3><p>Make a copy of the project on GitHub, and a branch from <code>preview</code>. What is finished goes from there to <code>main</code>.</p></li>
+<li class="card gloss"><h3>Run the checks</h3><p>The three lines below must pass. They take about a minute.</p></li>
+<li class="card gloss"><h3>Open a pull request</h3><p>Say what changes for the people who use Swell, and which Windows you tried it on. If they will notice it, add a line to <code>CHANGELOG.md</code>.</p></li>
+</ol>
+<div class="card gloss build after"><div><h3>The checks</h3><p>The same ones run before every release.</p><button class="copy" type="button">Copy the lines</button></div><pre>cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+cargo test</pre></div>
+<div class="card gloss scroll after"><h3>Where to find what</h3><table class="table"><tbody>
+<tr><th scope="row"><code>src/audio.rs</code></th><td>Everything about sound, on its own thread</td></tr>
+<tr><th scope="row"><code>src/ui.rs</code></th><td>Layout, motion, clicks and keys, with tests</td></tr>
+<tr><th scope="row"><code>src/ui/page.rs</code></th><td>The settings page</td></tr>
+<tr><th scope="row"><code>src/draw.rs</code></th><td>Drawing, and the blurred glass</td></tr>
+<tr><th scope="row"><code>src/tray.rs</code></th><td>The tray icon and its menu</td></tr>
+<tr><th scope="row"><code>src/memory.rs</code></th><td>The volumes it remembers</td></tr>
+<tr><th scope="row"><code>src/main.rs</code></th><td>The window</td></tr>
+<tr><th scope="row"><code>site/</code></th><td>This website</td></tr></tbody></table></div></section>
+
+<section id="security"><div class="card gloss"><h2 class="small">Found a hole in its security?</h2><p>Please don’t post it in public. <a href="https://github.com/Redwan002117/swell/security/advisories/new" target="_blank" rel="noopener">Report it in private</a>, or write to <a href="mailto:redwan@bohuvuj.com">redwan@bohuvuj.com</a>. You get an answer as soon as possible, and credit in the release that fixes it if you want that.</p></div></section>
+
+<!--people-->
+</main>

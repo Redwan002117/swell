@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Get Swell for Windows 10 and 11</title>
+<meta name="description" content="Download Swell, install it or keep it as a single file, update it, check it and remove it again. Free, 820 KB, no administrator needed.">
+<meta name="theme-color" content="#eaf1ff">
+<link rel="icon" href="/icon.png" type="image/png">
+<link rel="canonical" href="https://swell.bohuvuj.com/download">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Get Swell for Windows 10 and 11">
+<meta property="og:description" content="Free, one 820 KB file, no administrator needed.">
+<meta property="og:url" content="https://swell.bohuvuj.com/download">
+<meta property="og:image" content="https://swell.bohuvuj.com/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="/fonts/bricolage-grotesque.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/figtree.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/site.css">
+</head>
+<body class="calm">
+<a class="skip" href="#main">Skip to the content</a>
+
+<header class="wrap"><nav class="gloss" aria-label="Main">
+  <a class="name" href="/#top"><img src="/icon.png" alt="" width="28" height="28">Swell</a>
+  <a class="link" href="/film">Film</a>
+  <a class="link" href="/features">What it does</a>
+  <a class="link" href="/download" aria-current="page">Get it</a>
+  <a class="link" href="/contribute">Take part</a>
+  <a class="link" href="/changelog">Changelog</a>
+  <a class="link" href="https://github.com/Redwan002117/swell" target="_blank" rel="noopener">GitHub</a>
+  <button class="menu" type="button" popovertarget="menu">Menu</button>
+  <a class="btn main" href="/download">Download</a>
+</nav>
+<div class="gloss" id="menu" popover><a href="/film">Film</a><a href="/features">What it does</a><a href="/download" aria-current="page">Get it</a><a href="/contribute">Take part</a><a href="/changelog">Changelog</a><a href="https://github.com/Redwan002117/swell" target="_blank" rel="noopener">GitHub</a></div></header>
+
+<main id="main" class="wrap">
+<div class="intro" id="top"><h1>Get Swell</h1><p>One file of 820 KB for Windows 10 and 11. Free, without an account, and without an administrator.</p>
+<div class="acts"><a class="btn main" href="https://github.com/Redwan002117/swell/releases/latest/download/swell.exe">Download swell.exe</a><a class="btn plain gloss" href="/changelog">What is new in 0.2.3</a></div></div>
+
+<section id="install"><div class="head"><h2>Three steps, about a minute</h2></div>
+<ol class="steps">
+<li class="card gloss"><h3>Start the file</h3><p>Windows may warn you the first time. Swell is signed by Bohuvuj, but with a certificate of our own that Windows does not know. Click “More info”, then “Run anyway”.</p></li>
+<li class="card gloss"><h3>Say Yes to install</h3><p>Swell copies itself to your programs, appears in the Start menu and starts with Windows. After that you can delete the download.</p></li>
+<li class="card gloss"><h3>Find it in the tray</h3><p>Windows puts new icons behind the small arrow beside the clock. Drag Swell out of there onto the taskbar, and it stays in sight.</p></li>
+</ol></section>
+
+<section id="ways"><div class="head"><h2>Installed, or just a file</h2><p>Swell asks once, at its first start. Both ways are the same program.</p></div>
+<div class="card gloss scroll"><table class="table wide"><thead><tr><td></td><th scope="col">Yes, install it</th><th scope="col">No, keep the file</th></tr></thead><tbody>
+<tr><th scope="row">Where it is</th><td><code>%LOCALAPPDATA%\Programs\Swell</code></td><td>Where you put it</td></tr>
+<tr><th scope="row">Start menu</th><td>Yes</td><td>No</td></tr>
+<tr><th scope="row">Starts with Windows</th><td>Yes, you can switch it off</td><td>If you switch it on</td></tr>
+<tr><th scope="row">Updates itself</th><td>Yes, after your click</td><td>Yes, after your click</td></tr>
+<tr><th scope="row">To remove it</th><td>Installed apps, Uninstall</td><td>Quit it, then delete the file. Its settings stay in the registry, under <code>Software\Swell</code></td></tr></tbody></table></div>
+<p class="thanks">Changed your mind? “Install on this computer” in the menu of the tray icon does it later.</p></section>
+
+<section id="updates"><div class="two">
+<div class="card gloss"><h2 class="small">Updates</h2><p>Every six hours Swell looks for a newer version and tells you once if there is one. Nothing is installed until you click.</p><p>Then it is back within a few seconds. If the new version does not start, the old one returns by itself. Only files signed with our key are accepted.</p><p>You still have version 0.1.0? It could not do this yet, so download Swell once more.</p></div>
+<div class="card gloss"><h2 class="small">Remove it</h2><p>Open the settings of Windows, then Apps, Installed apps, Swell, Uninstall.</p><p>That deletes the program, its line in the Start menu, your settings and the volumes it remembered. Your apps keep the volume they have at that moment.</p></div>
+</div></section>
+
+<section id="check"><div class="card gloss build"><div><h2 class="small">Check the file</h2><p>Every release lists the SHA-256 of its file in <a href="https://github.com/Redwan002117/swell/releases/latest" target="_blank" rel="noopener">its notes</a>. This line prints the one of your download. They should be the same.</p><button class="copy" type="button">Copy the line</button></div><pre>Get-FileHash "$HOME\Downloads\swell.exe"</pre></div>
+<div class="card gloss build after"><div><h2 class="small">Or build it yourself</h2><p>You need <a href="https://rustup.rs" target="_blank" rel="noopener">Rust</a> and the Visual Studio C++ build tools. The program is then in <code>target\release\swell.exe</code> and needs nothing else.</p><button class="copy" type="button">Copy the lines</button></div><pre>git clone https://github.com/Redwan002117/swell
+cd swell
+cargo build --release</pre></div></section>
+
+<section id="questions"><div class="head"><h2>Questions</h2></div>
+<div class="faq">
+<details class="gloss"><summary>I click Swell on Windows 10 and nothing happens</summary><p>Versions up to 0.2.2 had this problem together with the taskbar Smooth. It is fixed in 0.2.3, so update Swell.</p></details>
+<details class="gloss"><summary>An app is not in the list</summary><p>Swell shows apps that use sound. Play something in it, and its row appears. If it still doesn’t, look at “Apps in the list” in the settings: you may have hidden it.</p></details>
+<details class="gloss"><summary>I chose an output, but the app still plays on the old one</summary><p>Some older players change their output only after a restart. Close the app and start it again.</p></details>
+<details class="gloss"><summary>My headset sounds poor</summary><p>Bluetooth headsets have a second mode for calls, with much less quality. Choose the entry without “for calls”.</p></details>
+<details class="gloss"><summary>Why is the panel not see-through?</summary><p>The blurred glass needs Windows 11. On Windows 10 the panel is solid, everything else is the same.</p></details>
+<details class="gloss"><summary>Does it slow my computer down?</summary><p>While it is closed it uses no processor time. While it is open it draws 60 pictures a second. On our test computer, with built-in graphics, that took 20 to 27% of one processor core.</p></details>
+</div>
+<p class="thanks">Something else? The <a href="https://github.com/Redwan002117/swell/wiki" target="_blank" rel="noopener">help pages</a> have more, or write to <a href="mailto:redwan@bohuvuj.com">redwan@bohuvuj.com</a>.</p></section>
+</main>
+
+<footer class="wrap"><div class="foot gloss">
+  <div class="about"><a class="name" href="/#top"><img src="/icon.png" alt="" width="28" height="28">Swell</a><p>A volume mixer for the Windows tray, made by <a href="https://bohuvuj.com/" target="_blank" rel="noopener">Bohuvuj</a>.</p></div>
+  <nav aria-label="Swell"><h2>Swell</h2><a href="/film">Film</a><a href="/features">What it does</a><a href="/download">Download</a><a href="/contribute">Take part</a><a href="/changelog">Changelog</a><a href="https://github.com/Redwan002117/swell/wiki" target="_blank" rel="noopener">Help</a></nav>
+  <nav aria-label="Project"><h2>Project</h2><a href="https://github.com/Redwan002117/swell" target="_blank" rel="noopener">Source code</a><a href="https://github.com/Redwan002117/swell/issues/new?template=bug.yml" target="_blank" rel="noopener">Report a bug</a><a href="https://github.com/Redwan002117/swell/issues" target="_blank" rel="noopener">All reports</a><a href="https://github.com/Redwan002117/swell/blob/main/SECURITY.md" target="_blank" rel="noopener">Security</a><a href="https://github.com/Redwan002117/swell/blob/main/LICENSE" target="_blank" rel="noopener">MIT licence</a></nav>
+  <nav aria-label="Contact"><h2>Contact</h2><a href="mailto:redwan@bohuvuj.com">redwan@bohuvuj.com</a><a href="https://github.com/Redwan002117" target="_blank" rel="noopener">@Redwan002117</a><a href="https://bohuvuj.com/" target="_blank" rel="noopener">bohuvuj.com</a></nav>
+  <p class="end">© 2026 Redwan Rashid Rico and Bohuvuj. Windows is a trademark of Microsoft. Swell is not connected to Microsoft.</p>
+</div></footer>
+
+<script src="/pages.js" type="module"></script>
+</body>
+</html>

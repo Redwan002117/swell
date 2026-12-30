@@ -240,3 +240,17 @@ picture at the top instead of two, moving, linked to `/film`. **Found and fixed 
 wrapped on tablets; the headline jumped when outputs opened. **Files:** `site/index.html`, `site/site.css`, `site/site.js`,
 `site/film.js`, `site/film/`, `tools/changelog.mjs` (makes both pages), `docs/film.webp`, `README.md`. **Checked:** 360 to 1280 pixels
 wide, with the security rules of the real host, sound allowed and refused, less motion, no errors in the console, 24 tests.
+
+## 2026-12-30: The film floats along, and three pages in detail
+
+**Asked for:** more moving pictures at the start of the README, the film shrinking into a bubble when the page is scrolled, animation on
+scroll, and pages of their own with more detail for "What it does", "Get it" and "Take part". **Done:** the film shrinks as far as you
+scroll and rests in the corner with buttons for play, sound and close; a click on it leads back. The pages `/features`, `/download` and
+`/contribute`, written in `tools/pages/` and made by `tools/changelog.mjs`, with short silent clips. The bar on small screens has a menu
+instead of missing links. Parts settle into place while scrolling, only where the browser can do it and nobody asked for less motion.
+README: three moving pictures under the film, and the settings picture sits beside its text (it left a big hole before).
+**Found and fixed on the way:** on phones the film shrank before it had left the screen; the bar was 18 pixels too wide at 320; an error
+in the console when play was followed at once by pause. **Files:** `site/index.html`, `site/site.css`, `site/film.js`, `site/pages.js`,
+`site/clips/`, `site/features/`, `site/download/`, `site/contribute/`, `tools/changelog.mjs`, `tools/pages/`, `docs/`, `README.md`.
+**Checked:** all six pages at 320 to 1280 pixels wide, the bubble with a mouse wheel at 1280 and 375, with less motion, with the security
+rules of the real host, no errors in the console, fmt, clippy, 24 tests, changelog check.

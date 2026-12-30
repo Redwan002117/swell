@@ -96,11 +96,16 @@ the notes of [the release](https://github.com/Redwan002117/swell/releases/latest
 
 The icon is a small picture of the volume: its bars grow with it, and a line through them means muted.
 
-**Updates.** Every six hours Swell asks GitHub for a newer version and tells you once if there is one. Nothing is installed
-until you click. Then it is back within a few seconds, and if the new version does not start, the old one returns by itself.
-Only files signed with our key are accepted. "Look for updates by itself" in the settings turns this off, and
-"See what is new" in the tray menu shows the [changes](https://swell.bohuvuj.com/changelog) first. Version 0.1.0 could not
-do this yet, so download once more if you have it.
+### Updates
+
+- **By itself.** Every six hours Swell asks GitHub for a newer version and tells you once if there is one. "Look for updates by
+  itself" in the settings turns this off.
+- **Right now.** Click "Look for updates now", in the settings or in the tray menu.
+- **You decide.** Nothing is installed until you click. "See what is new" in the tray menu shows the
+  [changes](https://swell.bohuvuj.com/changelog) first.
+- **Safe.** Only files signed with our key are accepted. Swell is back within a few seconds, and if the new version does not
+  start, the old one returns by itself.
+- **From 0.1.0:** that version could not update itself yet, so download Swell once more.
 
 ## Build it
 

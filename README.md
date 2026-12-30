@@ -1,23 +1,24 @@
-<p align="center"><a href="https://swell.bohuvuj.com/"><img src="site/og.png" width="100%" alt="Swell: every app at the volume you want"></a></p>
+<h1 align="center"><img src="site/icon.png" width="72" alt=""><br>Swell</h1>
 
-<p align="center">
-  <a href="https://swell.bohuvuj.com/"><b>Website</b></a> &nbsp;&nbsp;
-  <a href="https://github.com/Redwan002117/swell/releases/latest/download/swell.exe"><b>Download</b></a> &nbsp;&nbsp;
-  <a href="CHANGELOG.md"><b>What changed</b></a> &nbsp;&nbsp;
-  <a href="#build-it"><b>Build it</b></a> &nbsp;&nbsp;
-  <a href="https://github.com/Redwan002117/swell/issues"><b>Report a problem</b></a> &nbsp;&nbsp;
-  <a href="LICENSE"><b>MIT licence</b></a>
-</p>
+<p align="center"><b>Every app at the volume you want.</b><br>A small volume mixer for the tray of Windows 10 and 11.</p>
 
 <p align="center">
   <a href="https://github.com/Redwan002117/swell/releases/latest"><img src="https://img.shields.io/github/v/release/Redwan002117/swell?label=version&color=2f62dd" alt="Newest version"></a>
   <a href="https://github.com/Redwan002117/swell/releases"><img src="https://img.shields.io/github/downloads/Redwan002117/swell/total?label=downloads&color=2f62dd" alt="Number of downloads"></a>
 </p>
 
-<p align="center"><a href="https://swell.bohuvuj.com/#film"><img src="docs/film.jpg" width="100%" alt="Watch the film: Meet Swell, 50 seconds with sound"></a></p>
+<p align="center">
+  <a href="https://github.com/Redwan002117/swell/releases/latest/download/swell.exe"><b>Download</b></a> &nbsp;&nbsp;
+  <a href="https://swell.bohuvuj.com/"><b>Try it on the website</b></a> &nbsp;&nbsp;
+  <a href="CHANGELOG.md"><b>What changed</b></a> &nbsp;&nbsp;
+  <a href="#build-it"><b>Build it</b></a> &nbsp;&nbsp;
+  <a href="https://github.com/Redwan002117/swell/issues"><b>Report a problem</b></a>
+</p>
 
-Swell is a small volume mixer for the tray of Windows 10 and 11. Click its icon and every app that makes sound is
-there: turn one down, mute it, or send it to another output.
+<p align="center"><a href="https://swell.bohuvuj.com/film"><img src="docs/film.webp" width="100%" alt="Moving pictures from the film Meet Swell: one app is turned down, music goes to the speakers and the call to the headphones"></a><br>
+<a href="https://swell.bohuvuj.com/film">Watch the whole film with sound, 50 seconds</a></p>
+
+Click its icon in the tray and every app that makes sound is there: turn one down, mute it, or send it to another output.
 
 <img align="right" src="docs/flyout.png" width="300" alt="The mixer of Swell on Windows 11, with a row for each app">
 
@@ -129,7 +130,7 @@ The program is `target\release\swell.exe`. It runs by itself: there is nothing e
 | `src/tray.rs` | Tray icon, its menu and starting with Windows |
 | `src/memory.rs` | The volumes it remembers |
 | `src/main.rs` | The window |
-| `CHANGELOG.md` | What changed in each version. `node tools/changelog.mjs` makes the page for the website from it |
+| `CHANGELOG.md` | What changed in each version. `node tools/changelog.mjs` makes the page for the website from it, and the page of the film |
 | `site/` | The website |
 
 ## Help out

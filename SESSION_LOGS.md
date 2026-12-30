@@ -227,3 +227,16 @@ the film, because GitHub shows no player for a video in the repository. **Files:
 `site/site.js`, `site/vercel.json`, `site/film/`, `site/changelog/index.html` (security rules only), `docs/film.jpg`, `README.md`.
 **Checked:** plays at 1280 and 375 pixels wide, 12 captions, nothing wider than the screen, fmt, clippy, 24 tests, changelog check.
 **Source:** `C:\Dev\swell-video`.
+
+## 2026-12-30: The film gets its own page, and the website answers
+
+**Reported:** the picture on GitHub led to `#film`, which is only a place on the front page. **Asked for:** a proper fix, the film
+starting by itself at a low volume, a more interactive front page, and a look at layout and formatting. **Done:** `/film` with eight
+chapters to click; the film starts by itself when it is on screen, at 30% volume, and rests when it is not. Where a browser refuses
+sound it starts silent with a button "Turn on the sound". Nobody who asked for less motion or to save data gets a film unasked.
+The mixer on the front page can be heard (four instruments made in the browser, each through its own volume, mute and output), takes
+the seven colours and the dark look, and the cards "See who is loud" and "Or leave the mouse alone" now do what they say. README: one
+picture at the top instead of two, moving, linked to `/film`. **Found and fixed on the way:** the menu was too wide on phones and
+wrapped on tablets; the headline jumped when outputs opened. **Files:** `site/index.html`, `site/site.css`, `site/site.js`,
+`site/film.js`, `site/film/`, `tools/changelog.mjs` (makes both pages), `docs/film.webp`, `README.md`. **Checked:** 360 to 1280 pixels
+wide, with the security rules of the real host, sound allowed and refused, less motion, no errors in the console, 24 tests.

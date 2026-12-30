@@ -26,6 +26,7 @@
 
 <header class="wrap"><nav class="gloss" aria-label="Main">
   <a class="name" href="#top"><img src="icon.png" alt="" width="28" height="28">Swell</a>
+  <a class="link" href="/film">Film</a>
   <a class="link" href="#does">What it does</a>
   <a class="link" href="#get">Get it</a>
   <a class="link" href="#part">Take part</a>
@@ -41,9 +42,9 @@
     <p class="lead">Swell is a volume mixer for the tray of Windows 10 and 11. Turn one app down, see which one is making the noise, and send your music to the speakers while the call stays in your headphones.</p>
     <div class="acts">
       <a class="btn main" href="#get">Get Swell</a>
-      <a class="btn plain gloss" href="https://github.com/Redwan002117/swell" target="_blank" rel="noopener">Read the code</a>
+      <a class="btn plain gloss" href="/film">Watch the film</a>
     </div>
-    <small class="free">Free and open source under the MIT licence.</small>
+    <small class="free">Free, and <a href="https://github.com/Redwan002117/swell" target="_blank" rel="noopener">open source</a> under the MIT licence.</small>
     <ul class="facts" id="facts" hidden>
       <li><a href="https://github.com/Redwan002117/swell/releases" target="_blank" rel="noopener"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-4.500-4.500L12 15l4.500-4.500M5 19.500h14"/></svg><b data-n="downloads"></b> <span data-w="downloads"></span></a></li>
       <li><a href="https://github.com/Redwan002117/swell/stargazers" target="_blank" rel="noopener"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3.500 2.600 5.400 5.900.8-4.300 4.100 1 5.900-5.200-2.800-5.200 2.800 1-5.900L3.500 9.700l5.900-.8z"/></svg><b data-n="stars"></b> <span data-w="stars"></span></a></li>
@@ -51,24 +52,30 @@
     </ul>
   </div>
   <div>
-    <div class="fly gloss" role="group" aria-label="A copy of the mixer to try">
+    <div class="fly gloss" id="fly" role="group" aria-label="A copy of the mixer to try">
       <div class="top">
         <div class="tile"><span class="disc"><svg class="i" viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="3"/><circle cx="12" cy="14.5" r="3"/><path d="M12 7h.01"/></svg></span><div class="words"><b>Speakers</b><span>Output</span></div></div>
         <div class="tile"><span class="disc"><svg class="i" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></span><div class="words"><b>Desk mic</b><span>Mic is on</span></div></div>
       </div>
       <div id="rows"></div>
     </div>
-    <p class="cap">Try it: drag a row and watch the sky. This copy makes no sound.</p>
+    <div class="yours">
+      <div class="dots" id="dots" role="group" aria-label="Colour"></div>
+      <button class="theme" id="theme" type="button" aria-pressed="false" aria-label="Dark"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500z"/></svg></button>
+    </div>
+    <button class="btn plain gloss listen" id="listen" type="button" aria-pressed="false">Hear this mix</button>
+    <p class="cap" id="cap">Drag a row and watch the sky. Click an icon to mute it.</p>
   </div>
 </div>
 
 <section id="film"><div class="wrap">
-  <div class="head"><h2>Meet Swell in 50 seconds</h2><p>What it does, with sound. The voice is made by a computer.</p></div>
+  <div class="head"><h2>Meet Swell in 50 seconds</h2><p>What it does, in moving pictures. <a href="/film">Open the film with its chapters</a></p></div>
   <div class="film gloss">
-    <video controls playsinline preload="none" width="1280" height="720" poster="film/poster.jpg" aria-label="Meet Swell, a film of 50 seconds">
-      <source src="film/meet-swell.mp4" type="video/mp4">
-      <track kind="captions" src="film/meet-swell.vtt" srclang="en" label="English">
+    <video controls playsinline preload="none" width="1280" height="720" poster="/film/poster.jpg" aria-label="Meet Swell, a film of 50 seconds">
+      <source src="/film/meet-swell.mp4" type="video/mp4">
+      <track kind="captions" src="/film/meet-swell.vtt" srclang="en" label="English">
     </video>
+    <button class="btn plain gloss hear" type="button" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/></svg>Turn on the sound</button>
     <button class="play" type="button" aria-label="Play the film" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.500 5.600v12.800a.8.8 0 0 0 1.200.7l10.200-6.400a.8.8 0 0 0 0-1.400L9.700 4.900a.8.8 0 0 0-1.200.7z"/></svg></button>
   </div>
 </div></section>
@@ -84,9 +91,10 @@
       </svg>
       <div class="pick" id="pick" role="group" aria-labelledby="where"><span id="where">In the headphones:</span></div>
     </div>
-    <div class="card gloss b"><h3>See who is loud</h3><p>The lighter part inside a row is the sound that app makes right now. The tab that starts talking gives itself away. Click its icon, and only that app is muted.</p>
-      <svg class="demo" viewBox="0 0 400 176" id="loud" role="img" aria-label="Three rows, one of them much louder than the others"></svg></div>
-    <div class="card gloss d"><h3>Or leave the mouse alone</h3>
+    <div class="card gloss b"><h3>See who is loud</h3><p>The lighter part inside a row is the sound that app makes right now. The tab that starts talking gives itself away. Click its icon here, and only that app goes quiet.</p>
+      <svg class="demo" viewBox="0 0 400 176" id="loud" role="group" aria-label="Three apps, one of them much louder than the others"></svg></div>
+    <div class="card gloss d" id="keys"><h3>Or leave the mouse alone</h3><p>Click a row here, then use your keys.</p>
+      <div class="fly small" id="keyrows"></div>
       <dl class="keys">
         <div><dt><kbd>Tab</kbd> <kbd>Up</kbd> <kbd>Down</kbd></dt><dd>Move between the parts</dd></div>
         <div><dt><kbd>Left</kbd> <kbd>Right</kbd></dt><dd>Change the volume by 2%</dd></div>
@@ -108,7 +116,7 @@
 </div></section>
 
 <section id="get"><div class="wrap">
-  <div class="head"><h2>Get Swell</h2><p>One file for Windows 10 and 11. There is nothing to install.</p></div>
+  <div class="head"><h2>Get Swell</h2><p>One file for Windows 10 and 11. No account, and no administrator needed.</p></div>
   <div class="two">
     <div class="card gloss"><h3>Download it</h3><p><a class="btn main" href="https://github.com/Redwan002117/swell/releases/latest/download/swell.exe">Download swell.exe</a></p><p>Start it, and it offers to install itself. After that you can delete the download. Swell is in the Start menu, starts with Windows, and goes away again under “Installed apps”.</p><p>Prefer a single file? Choose No and keep it where it is.</p><p>From version 0.2.0 on, Swell tells you when there is a new one and installs it after your click.</p><p>The file is signed by Bohuvuj, with a certificate Windows does not know yet, so it may warn you the first time. “More info”, then “Run anyway” starts it.</p></div>
     <div class="card gloss"><h3>Good to know</h3><ul>
@@ -145,12 +153,13 @@ cargo build --release</pre></div>
 
 <footer class="wrap"><div class="foot gloss">
   <div class="about"><a class="name" href="#top"><img src="icon.png" alt="" width="28" height="28">Swell</a><p>A volume mixer for the Windows tray, made by <a href="https://bohuvuj.com/" target="_blank" rel="noopener">Bohuvuj</a>.</p></div>
-  <nav aria-label="Swell"><h2>Swell</h2><a href="#does">What it does</a><a href="#get">Download</a><a href="/changelog">Changelog</a><a href="https://github.com/Redwan002117/swell/wiki" target="_blank" rel="noopener">Help</a></nav>
+  <nav aria-label="Swell"><h2>Swell</h2><a href="/film">Film</a><a href="#does">What it does</a><a href="#get">Download</a><a href="/changelog">Changelog</a><a href="https://github.com/Redwan002117/swell/wiki" target="_blank" rel="noopener">Help</a></nav>
   <nav aria-label="Project"><h2>Project</h2><a href="https://github.com/Redwan002117/swell" target="_blank" rel="noopener">Source code</a><a href="https://github.com/Redwan002117/swell/issues/new?template=bug.yml" target="_blank" rel="noopener">Report a bug</a><a href="https://github.com/Redwan002117/swell/issues" target="_blank" rel="noopener">All reports</a><a href="https://github.com/Redwan002117/swell/blob/main/SECURITY.md" target="_blank" rel="noopener">Security</a><a href="https://github.com/Redwan002117/swell/blob/main/LICENSE" target="_blank" rel="noopener">MIT licence</a></nav>
   <nav aria-label="Contact"><h2>Contact</h2><a href="mailto:redwan@bohuvuj.com">redwan@bohuvuj.com</a><a href="https://github.com/Redwan002117" target="_blank" rel="noopener">@Redwan002117</a><a href="https://bohuvuj.com/" target="_blank" rel="noopener">bohuvuj.com</a></nav>
   <p class="end">© 2026 Redwan Rashid Rico and Bohuvuj. Windows is a trademark of Microsoft. Swell is not connected to Microsoft.</p>
 </div></footer>
 
 <script src="site.js"></script>
+<script src="film.js" type="module"></script>
 </body>
 </html>

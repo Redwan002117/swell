@@ -3,6 +3,16 @@
 What is under a version here becomes the text of its release and its part of https://swell.bohuvuj.com/changelog. So it is written
 for those who use Swell: what they will notice, in plain words. After a change run `node tools/changelog.mjs`.
 
+## 0.2.7 - 2026-12-30
+
+### Added
+
+- **See how far an update is.** The page with the changes now says what Swell is doing: how much is downloaded, and for how long it has been checking the new version. Updating from the menu or from the message opens that page too.
+
+### Fixed
+
+- **An update no longer gets stuck at "Updating".** Opening the menu of the icon at that moment kept the old version running, and the update was taken back. The menu now closes, and an old version that still doesn't end is ended.
+
 ## 0.2.6 - 2026-12-30
 
 ### Added

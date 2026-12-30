@@ -25,6 +25,8 @@ const FIRST: Duration = Duration::from_secs(40);
 const EVERY: Duration = Duration::from_secs(6 * 3600);
 /// How long the old program waits for the new one.
 const PATIENCE: Duration = Duration::from_secs(20);
+/// How long the old copy has to end by itself.
+const GRACE: Duration = Duration::from_secs(4);
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Version(u32, u32, u32);
@@ -76,13 +78,25 @@ pub enum News {
     Failed(String),
 }
 
+/// How far an update is.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Step {
+    Fetching {
+        got: usize,
+        size: usize,
+    },
+    /// The new program is written and asked for its version. A virus scanner looks at it first, and that can take a while.
+    Checking(Instant),
+}
+
 #[derive(Default)]
 struct State {
     offer: Option<Offer>,
     busy: bool,
+    step: Option<Step>,
     news: Vec<News>,
 }
-static STATE: Mutex<State> = Mutex::new(State { offer: None, busy: false, news: vec![] });
+static STATE: Mutex<State> = Mutex::new(State { offer: None, busy: false, step: None, news: vec![] });
 
 /// What is new in the version that is offered.
 pub fn notes() -> String {
@@ -96,6 +110,11 @@ pub fn offered() -> Option<Version> {
 
 pub fn busy() -> bool {
     STATE.lock().unwrap().busy
+}
+
+/// Nothing while no update runs.
+pub fn step() -> Option<Step> {
+    STATE.lock().unwrap().step
 }
 
 pub fn news() -> Vec<News> {
@@ -130,7 +149,7 @@ pub fn look_now(tell: impl Fn() + Send + 'static) {
 }
 
 fn look(asked: bool, tell: &dyn Fn()) {
-    let answer = fetch(&format!("{FROM}/latest/download/swell.update"), LARGEST_NOTE);
+    let answer = fetch(&format!("{FROM}/latest/download/swell.update"), LARGEST_NOTE, |_| {});
     let offer = match &answer {
         Ok(bytes) => read(bytes, KEY).filter(|o| o.version > Version::own()),
         Err(_) => None,
@@ -164,18 +183,30 @@ pub fn install(tell: impl Fn() + Send + 'static) {
         let mut state = STATE.lock().unwrap();
         let Some(offer) = state.offer.clone().filter(|_| !state.busy) else { return };
         state.busy = true;
+        state.step = Some(Step::Fetching { got: 0, size: offer.size });
         offer
     };
     std::thread::spawn(move || {
+        let now = |step| {
+            STATE.lock().unwrap().step = Some(step);
+            tell();
+        };
         let done = std::env::current_exe().map_err(|e| e.to_string()).and_then(|exe| {
-            let bytes = fetch(&format!("{FROM}/download/v{}/swell.exe", offer.version), offer.size)?;
-            if bytes.len() != offer.size || hex(&sha256(&bytes)) != offer.sum {
-                return Err("What arrived is not what was published.".into());
+            let bytes = fetch(&format!("{FROM}/download/v{}/swell.exe", offer.version), offer.size, |got| {
+                now(Step::Fetching { got, size: offer.size })
+            })?;
+            if bytes.len() < offer.size {
+                return Err("The download broke off.".into());
             }
+            if bytes.len() != offer.size || hex(&sha256(&bytes)) != offer.sum {
+                return Err("This is not the published file.".into());
+            }
+            now(Step::Checking(Instant::now()));
             replace(&exe, &bytes, offer.version)
         });
         let mut state = STATE.lock().unwrap();
         state.busy = done.is_ok();
+        state.step = state.step.filter(|_| done.is_ok());
         state.news.push(done.map_or_else(News::Failed, |_| News::Installed));
         drop(state);
         tell();
@@ -257,7 +288,7 @@ impl Drop for Handle {
 }
 
 /// Downloads with the proxy that Windows uses. Windows never follows a link from https to http here.
-fn fetch(url: &str, largest: usize) -> std::result::Result<Vec<u8>, String> {
+fn fetch(url: &str, largest: usize, arrived: impl Fn(usize)) -> std::result::Result<Vec<u8>, String> {
     let (safe, rest) = match url.strip_prefix("https://") {
         Some(rest) => (true, rest),
         None => (false, url.strip_prefix("http://").ok_or("not an address")?),
@@ -290,13 +321,14 @@ fn fetch(url: &str, largest: usize) -> std::result::Result<Vec<u8>, String> {
                     break;
                 }
                 all.extend_from_slice(&part[..n as usize]);
+                arrived(all.len());
             }
             Ok((status, all))
         }
     };
     match get() {
         Ok((200, all)) if all.len() <= largest => Ok(all),
-        Ok((200, _)) => Err("What arrived is bigger than it should be.".into()),
+        Ok((200, _)) => Err("The download is too big.".into()),
         Ok((status, _)) => Err(format!("GitHub answered with {status}.")),
         Err(_) => Err("GitHub can't be reached.".into()),
     }
@@ -309,7 +341,7 @@ fn next_to(exe: &Path, what: &str) -> PathBuf {
 
 fn replace(exe: &Path, bytes: &[u8], version: Version) -> std::result::Result<(), String> {
     let (new, old) = (next_to(exe, "new"), next_to(exe, "old"));
-    let locked = |_| "Swell can't change its own file where it lies now.".to_string();
+    let locked = |_| "Swell can't change its own file here.".to_string();
     let write = || {
         let mut file = std::fs::File::create(&new)?;
         file.write_all(bytes)?;
@@ -318,7 +350,7 @@ fn replace(exe: &Path, bytes: &[u8], version: Version) -> std::result::Result<()
     write().map_err(locked)?;
     if says(&new).as_deref() != Some(&format!("Swell {version}")) {
         let _ = std::fs::remove_file(&new);
-        return Err("The new version does not start on this computer.".into());
+        return Err("The new version doesn't start here.".into());
     }
     let _ = std::fs::remove_file(&old);
     // Windows lets a running program be renamed, but not overwritten.
@@ -377,6 +409,21 @@ pub fn wait_for(pid: u32) -> bool {
     }
 }
 
+/// The same, but a program that doesn't go by itself is ended. An open menu can swallow what tells it to end, and the
+/// update would then be taken back for no reason.
+fn see_off(pid: u32) -> bool {
+    unsafe {
+        let Ok(program) = OpenProcess(PROCESS_SYNCHRONIZE | PROCESS_TERMINATE, false, pid) else { return wait_for(pid) };
+        let mut gone = WaitForSingleObject(program, GRACE.as_millis() as u32) == WAIT_OBJECT_0;
+        if !gone {
+            let _ = TerminateProcess(program, 1);
+            gone = WaitForSingleObject(program, PATIENCE.as_millis() as u32) == WAIT_OBJECT_0;
+        }
+        let _ = CloseHandle(program);
+        gone
+    }
+}
+
 /// The version of another copy of Swell.
 pub fn version_of(exe: &Path) -> Option<Version> {
     Version::parse(says(exe)?.strip_prefix("Swell ")?)
@@ -389,7 +436,7 @@ pub fn take_over(class: PCWSTR, pid: u32, version: u32) {
     let Some(exe) = me.to_str().and_then(|p| p.strip_suffix(".old.exe")).map(|p| PathBuf::from(format!("{p}.exe"))) else {
         return;
     };
-    let gone = wait_for(pid);
+    let gone = see_off(pid);
     let well = gone
         && Command::new(&exe).spawn().is_ok_and(|mut program| {
             let since = Instant::now();

@@ -97,7 +97,11 @@ fn with<T>(f: impl FnOnce(&mut Program) -> T) -> Option<T> {
 
 fn leave() {
     LEAVING.store(true, Relaxed);
-    unsafe { PostQuitMessage(0) }
+    unsafe {
+        // An open menu swallows the end.
+        let _ = EndMenu();
+        PostQuitMessage(0);
+    }
 }
 
 /// Copying can take some seconds, because a virus scanner looks at the new file first. Clicks don't count until it is done.
@@ -611,6 +615,16 @@ fn open_settings(what: PCWSTR) {
     }
 }
 
+/// Updates, on the page that shows how far it is.
+fn update_here(window: HWND) {
+    update::install(teller(window));
+    open_page(window, Page::News);
+    with(|p| {
+        p.view.step = update::step();
+        p.view.search = if update::busy() { Search::Installing } else { Search::Rest };
+    });
+}
+
 /// Opens the flyout with one of its further pages.
 fn open_page(window: HWND, page: Page) {
     if with(|p| p.open) == Some(false) {
@@ -684,18 +698,27 @@ extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: LPARAM) 
         WM_TOGGLE => toggle(window, None),
         WM_NEWS => {
             update::news().into_iter().for_each(hear);
-            with(|p| p.icon());
+            with(|p| {
+                p.icon();
+                p.view.step = update::step();
+                p.dirty |= p.open;
+            });
         }
         WM_TRAY => match tray::heard(w.0, l.0) {
             Some(Heard::Message) => match with(|p| std::mem::replace(&mut p.click, Click::Nothing)) {
-                Some(Click::Update) => update::install(teller(window)),
+                Some(Click::Update) => update_here(window),
                 Some(Click::News) => open_page(window, Page::News),
                 _ => {}
             },
             Some(Heard::Open(at)) => toggle(window, at.map(|(x, y)| POINT { x, y })),
             Some(Heard::Menu) => {
                 with(|p| p.hide());
-                match tray::menu(window) {
+                let picked = tray::menu(window);
+                if LEAVING.load(Relaxed) {
+                    leave();
+                    return LRESULT(0);
+                }
+                match picked {
                     tray::Pick::Open => toggle(window, None),
                     tray::Pick::Mixer => open_settings(w!("ms-settings:apps-volume")),
                     tray::Pick::Sound => open_settings(w!("ms-settings:sound")),
@@ -706,7 +729,7 @@ extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: LPARAM) 
                         with(|p| p.view.search = Search::Looking);
                         update::look_now(teller(window));
                     }
-                    tray::Pick::Update => update::install(teller(window)),
+                    tray::Pick::Update => update_here(window),
                     tray::Pick::New => open_page(window, Page::News),
                     tray::Pick::Quit => leave(),
                     tray::Pick::None => {}

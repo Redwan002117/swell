@@ -405,3 +405,17 @@ one (settings kept); over an older one that runs from a file with its menu open;
 removing it (nothing left). The installed file has no mark "from the internet", and the download can be deleted. No code changed.
 **Watch out:** a test click muted the microphone by mistake; it was switched on again.
 **Not checked:** the signed release file itself, the Windows warning for a downloaded file, and installing on Windows 10 with 0.2.7.
+
+## 2026-12-31: a black screen at the office, and slow computers (0.2.8, not released)
+
+**Reported:** after the update to 0.2.7 the office PC (Windows 10, Intel HD 4400) went black at a click on "see what changed".
+**Found:** `dwm.exe`, which draws the screen, had crashed (0xe0464645). The timing points to the taskbar Smooth 0.7.1 with Live glass, not to
+Swell: the first such crash there came 30 minutes after Smooth first ran and two days before Swell, and the laptop had 7 of them only while
+Smooth was tested, none in Swell's tests. Not proven by causing it on purpose. Smooth's glass was set to Solid on both, as the owner asked.
+**Bug in Swell found on the way:** its drawing never came back after such a crash. `recover` made a new target while the old one still held the
+window (0x88980800), and the queue of the thread was lost with the first failure (0x8001010E). Nobody told Swell about the restart either.
+**Changed:** `src/pace.rs` (new), `src/draw.rs`, `src/main.rs`, `src/audio.rs`, `Cargo.toml`, README, changelog.
+**Checked:** on Windows 11 and the Windows 10 laptop, with and without a graphics card (`SWELL_WEAK`): opens, the message about a restarted
+screen three times in a row, pictures looked at, 0 % while closed. On the laptop weak mode took 7.8 % of a core instead of 13.7 %, and 38 MB
+instead of 51. 30 tests, lint, format.
+**Not checked:** a real restart of `dwm.exe`, a real battery saver, a computer that is slow enough by itself.

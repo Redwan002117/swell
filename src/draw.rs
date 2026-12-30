@@ -2,6 +2,7 @@
 //! blurred glass behind it and for the open and close movement.
 
 use crate::audio::App;
+use crate::pace;
 use crate::ui::{Align, Color, Font, Painter, RADIUS, Rect, Theme};
 use std::collections::HashMap;
 use windows::System::DispatcherQueueController;
@@ -42,31 +43,35 @@ pub struct Gfx {
     write: IDWriteFactory,
     fonts: HashMap<(u8, u8), IDWriteTextFormat>,
     swap: IDXGISwapChain1,
-    glass: SpriteVisual,
-    shape: CompositionRoundedRectangleGeometry,
+    /// The blur behind the panel, and its shape. Where Windows has no blur there is no layer for it either.
+    glass: Option<(SpriteVisual, CompositionRoundedRectangleGeometry)>,
+    /// The processor draws, because there is no graphics driver that works.
+    pub software: bool,
     root: ContainerVisual,
     _content: SpriteVisual,
-    _target: DesktopWindowTarget,
+    target: Option<DesktopWindowTarget>,
     _compositor: Compositor,
-    _queue: Option<DispatcherQueueController>,
     scale: f32,
     /// Size of the drawing in real pixels.
     size: (u32, u32),
 }
 
+/// What the compositor needs once per thread, for as long as anything is drawn.
+pub fn queue() -> Result<DispatcherQueueController> {
+    unsafe {
+        CreateDispatcherQueueController(DispatcherQueueOptions {
+            dwSize: size_of::<DispatcherQueueOptions>() as u32,
+            threadType: DQTYPE_THREAD_CURRENT,
+            apartmentType: DQTAT_COM_STA,
+        })
+    }
+}
+
 impl Gfx {
-    /// `queue` comes from an earlier `Gfx` when the graphics driver had to be restarted.
-    pub fn new(window: HWND, size: (u32, u32), scale: f32, queue: Option<DispatcherQueueController>) -> Result<Self> {
+    /// The thread needs a `queue` before, and the window can only belong to one of these at a time.
+    pub fn new(window: HWND, size: (u32, u32), scale: f32) -> Result<Self> {
         unsafe {
-            let queue = match queue {
-                Some(queue) => queue,
-                None => CreateDispatcherQueueController(DispatcherQueueOptions {
-                    dwSize: size_of::<DispatcherQueueOptions>() as u32,
-                    threadType: DQTYPE_THREAD_CURRENT,
-                    apartmentType: DQTAT_COM_STA,
-                })?,
-            };
-            let device = device()?;
+            let (device, software) = device()?;
             let dxgi: IDXGIDevice = device.cast()?;
             let factory: ID2D1Factory1 = D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, None)?;
             let context = factory.CreateDevice(&dxgi)?.CreateDeviceContext(D2D1_DEVICE_CONTEXT_OPTIONS_NONE)?;
@@ -94,18 +99,21 @@ impl Gfx {
             let target = compositor.cast::<ICompositorDesktopInterop>()?.CreateDesktopWindowTarget(window, true)?;
             let root = compositor.CreateContainerVisual()?;
             target.SetRoot(&root)?;
-            let glass = compositor.CreateSpriteVisual()?;
             // Windows 10 shows nothing behind this window, so the panel itself is solid there (`ui::theme`).
-            if crate::glass() {
+            let glass = if crate::glass() {
+                let glass = compositor.CreateSpriteVisual()?;
                 glass.SetBrush(&compositor.CreateHostBackdropBrush()?)?;
-            }
-            let shape = compositor.CreateRoundedRectangleGeometry()?;
-            glass.SetClip(&compositor.CreateGeometricClipWithGeometry(&shape)?)?;
+                let shape = compositor.CreateRoundedRectangleGeometry()?;
+                glass.SetClip(&compositor.CreateGeometricClipWithGeometry(&shape)?)?;
+                root.Children()?.InsertAtBottom(&glass)?;
+                Some((glass, shape))
+            } else {
+                None
+            };
             let content = compositor.CreateSpriteVisual()?;
             let surface = compositor.cast::<ICompositorInterop>()?.CreateCompositionSurfaceForSwapChain(&swap)?;
             content.SetBrush(&compositor.CreateSurfaceBrushWithSurface(&surface)?)?;
             content.SetRelativeSizeAdjustment(Vector2 { x: 1., y: 1. })?;
-            root.Children()?.InsertAtBottom(&glass)?;
             root.Children()?.InsertAtTop(&content)?;
 
             let write: IDWriteFactory = DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED)?;
@@ -130,12 +138,11 @@ impl Gfx {
                 fonts,
                 swap,
                 glass,
-                shape,
+                software,
                 root,
                 _content: content,
-                _target: target,
+                target: Some(target),
                 _compositor: compositor,
-                _queue: Some(queue),
                 scale,
                 size,
             };
@@ -144,8 +151,9 @@ impl Gfx {
         }
     }
 
-    pub fn take_queue(&mut self) -> Option<DispatcherQueueController> {
-        self._queue.take()
+    /// Gives the window free for a new one.
+    pub fn let_go(&mut self) {
+        self.target = None;
     }
 
     /// Another screen can have another scale.
@@ -188,12 +196,14 @@ impl Gfx {
     /// Draws one picture. `panel` is the flyout inside the window.
     pub fn paint(&mut self, panel: Rect, theme: &Theme, content: impl FnOnce(&mut Self)) -> Result<()> {
         let s = self.scale;
-        if self.glass_at != panel {
-            self.glass.SetOffset(Vector3 { x: panel.x * s, y: panel.y * s, z: 0. })?;
-            self.glass.SetSize(Vector2 { x: panel.w * s, y: panel.h * s })?;
+        if let Some((glass, shape)) = &self.glass
+            && self.glass_at != panel
+        {
+            glass.SetOffset(Vector3 { x: panel.x * s, y: panel.y * s, z: 0. })?;
+            glass.SetSize(Vector2 { x: panel.w * s, y: panel.h * s })?;
             let corner = Vector2 { x: RADIUS * s, y: RADIUS * s };
-            self.shape.SetSize(Vector2 { x: panel.w * s, y: panel.h * s })?;
-            self.shape.SetCornerRadius(corner)?;
+            shape.SetSize(Vector2 { x: panel.w * s, y: panel.h * s })?;
+            shape.SetCornerRadius(corner)?;
             self.glass_at = panel;
         }
         unsafe {
@@ -202,13 +212,14 @@ impl Gfx {
             self.context.Clear(Some(&D2D1_COLOR_F::default()));
             self.context.SetTransform(&Matrix3x2::translation(panel.x, panel.y));
             let whole = Rect { x: 0., y: 0., ..panel };
-            // The shadow: thin rings that fade out, a little lower than the flyout.
-            for i in 0..22 {
-                let far = i as f32 + 0.5;
+            // The shadow: thin rings that fade out, a little lower than the flyout. Half as many look almost the same.
+            let step = if pace::calm() { 2 } else { 1 };
+            for i in (0..22).step_by(step) {
+                let far = i as f32 + 0.5 * step as f32;
                 let left = 1. - far / 22.;
                 let ring = Rect { x: -far, y: -far + 3., w: whole.w + far * 2., h: whole.h + far * 2. };
                 if ring.y + ring.h < whole.h + MARGIN {
-                    self.stroke(ring, RADIUS + far, 1.1, Color(0., 0., 0., 0.22 * left * left * left));
+                    self.stroke(ring, RADIUS + far, step as f32 + 0.1, Color(0., 0., 0., 0.22 * left * left * left));
                 }
             }
             self.fill(whole, RADIUS, theme.glass);
@@ -425,10 +436,13 @@ impl Painter for Gfx {
     }
 }
 
-fn device() -> Result<ID3D11Device> {
+/// Also says whether it is the processor that draws.
+fn device() -> Result<(ID3D11Device, bool)> {
     let mut last = Error::from(E_FAIL);
     // Without a working graphics driver, Windows can still draw with the processor.
-    for kind in [D3D_DRIVER_TYPE_HARDWARE, D3D_DRIVER_TYPE_WARP] {
+    // A copy that is being worked on can try that with SWELL_WEAK.
+    let weak = cfg!(debug_assertions) && std::env::var_os("SWELL_WEAK").is_some();
+    for kind in [D3D_DRIVER_TYPE_HARDWARE, D3D_DRIVER_TYPE_WARP].into_iter().skip(weak as usize) {
         let mut device = None;
         let made = unsafe {
             D3D11CreateDevice(
@@ -444,7 +458,7 @@ fn device() -> Result<ID3D11Device> {
             )
         };
         match (made, device) {
-            (Ok(()), Some(device)) => return Ok(device),
+            (Ok(()), Some(device)) => return Ok((device, kind == D3D_DRIVER_TYPE_WARP)),
             (Err(error), _) => last = error,
             _ => {}
         }

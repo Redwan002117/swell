@@ -3,6 +3,7 @@
 
 use crate::apps::{self, Icon};
 use crate::memory::{Memory, same};
+use crate::pace;
 use std::collections::{HashMap, HashSet};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::sync::{Arc, Mutex};
@@ -231,7 +232,7 @@ impl Worker {
         loop {
             // Hidden: sleep until something happens. Open: read the levels about once per picture.
             let first = if self.visible {
-                match rx.recv_timeout(Duration::from_millis(15)) {
+                match rx.recv_timeout(if pace::calm() { pace::EASY } else { Duration::from_millis(15) }) {
                     Ok(cmd) => Some(cmd),
                     Err(RecvTimeoutError::Timeout) => None,
                     Err(RecvTimeoutError::Disconnected) => return,

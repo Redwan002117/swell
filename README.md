@@ -122,6 +122,8 @@ The program is `target\release\swell.exe`. It runs by itself: there is nothing e
 ## What to know
 
 - **Windows 10** shows a solid panel. The blurred glass behind it needs Windows 11.
+- **Slow computers** get 30 pictures a second instead of 60 and no movement when it opens. Swell notices by itself: no
+  graphics driver that works, Windows saves the battery, or the pictures take too long.
 - **Choosing outputs** uses two parts of Windows that Microsoft has not documented. A Windows update could break those
   two. The volumes don't depend on them.
 - **Bluetooth headsets** can show up twice in Windows: once for music, and once for calls, which sounds poor. Swell
@@ -141,6 +143,7 @@ The program is `target\release\swell.exe`. It runs by itself: there is nothing e
 | `src/ui/page.rs` | The settings page |
 | `src/settings.rs` | The settings, and where they are kept |
 | `src/draw.rs` | Direct2D drawing and the blurred glass |
+| `src/pace.rs` | Goes easy on slow computers |
 | `src/tray.rs` | Tray icon, its menu and starting with Windows |
 | `src/memory.rs` | The volumes it remembers |
 | `src/main.rs` | The window |

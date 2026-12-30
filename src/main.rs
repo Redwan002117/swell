@@ -7,6 +7,7 @@ mod draw;
 mod install;
 mod memory;
 mod notes;
+mod pace;
 mod settings;
 mod tray;
 mod ui;
@@ -14,6 +15,7 @@ mod update;
 
 use audio::{Cmd, Shared};
 use draw::{Gfx, MARGIN};
+use pace::Pace;
 use settings::{Accent, Change, Keys, Look, SHORTCUTS, Settings};
 use std::cell::RefCell;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
@@ -21,6 +23,7 @@ use std::sync::mpsc::Sender;
 use std::time::{Duration, Instant};
 use tray::Heard;
 use ui::{Action, Key, Link, Page, Search, Spring, View, WIDTH};
+use windows::System::DispatcherQueueController;
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Dwm::*;
 use windows::Win32::Graphics::Gdi::*;
@@ -56,6 +59,9 @@ enum Click {
 struct Program {
     window: HWND,
     gfx: Gfx,
+    /// Drawing could not be started again yet.
+    lost: bool,
+    _queue: DispatcherQueueController,
     view: View,
     sound: Sender<Cmd>,
     shared: Shared,
@@ -67,6 +73,7 @@ struct Program {
     /// Where the mouse was pressed when that closed it.
     pressed: Option<POINT>,
     last: Instant,
+    pace: Pace,
     /// When it last made sure that nothing covers it.
     raised: Instant,
     dirty: bool,
@@ -206,11 +213,14 @@ fn main() -> Result<()> {
         let (sound, shared) = audio::start(tray::remembers(), move || {
             let _ = PostMessageW(Some(HWND(handle as _)), WM_SNAP, WPARAM(0), LPARAM(0));
         });
-        let gfx = Gfx::new(window, (100, 100), 1., None)?;
+        let queue = draw::queue()?;
+        let gfx = Gfx::new(window, (100, 100), 1.)?;
         let tray = tray::Tray::new(window, WM_TRAY);
         PROGRAM.set(Some(Program {
             window,
             gfx,
+            lost: false,
+            _queue: queue,
             view: View::new(ui::theme(false, None, glass)),
             sound,
             shared,
@@ -220,6 +230,7 @@ fn main() -> Result<()> {
             closed: Instant::now() - Duration::from_secs(1),
             pressed: None,
             last: Instant::now(),
+            pace: Pace::default(),
             raised: Instant::now(),
             dirty: false,
             scale: 1.,
@@ -300,7 +311,9 @@ impl Program {
         unsafe {
             let _ = SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, Some(&mut motion as *mut _ as _), Default::default());
         }
-        self.view.motion = motion.as_bool();
+        let weak = self.gfx.software || pace::saving();
+        self.pace = Pace::start(weak);
+        self.view.motion = motion.as_bool() && !weak;
         let (left, top) = self.measure();
         let snap = self.shared.snap.lock().unwrap().clone();
         self.view.open(snap);
@@ -313,7 +326,7 @@ impl Program {
         self.shown.to = 1.;
         self.last = Instant::now() - Duration::from_millis(16);
         self.dirty = true;
-        self.frame();
+        self.draw();
         self.put(left, top);
     }
 
@@ -383,13 +396,25 @@ impl Program {
         ui::rect(MARGIN, self.size.1 as f32 / self.scale - MARGIN - h, WIDTH, h)
     }
 
-    /// Draws when something changed. False when there was nothing to do.
+    /// The next picture, when it is time for one. False when there was nothing to do.
     fn frame(&mut self) -> bool {
-        let dt = self.last.elapsed().as_secs_f32().min(0.05);
-        self.last = Instant::now();
         if !self.active && self.open && self.clicked_outside() {
             self.hide();
         }
+        !(pace::calm() && self.last.elapsed() < pace::EASY) && self.draw()
+    }
+
+    /// Draws when something changed. False when there was nothing to do.
+    fn draw(&mut self) -> bool {
+        if self.lost {
+            self.recover(Err(Error::empty()));
+            if self.lost {
+                // Windows may need a moment.
+                std::thread::sleep(Duration::from_millis(50));
+            }
+        }
+        let dt = self.last.elapsed().as_secs_f32().min(0.05);
+        self.last = Instant::now();
         if self.open && self.raised.elapsed() > Duration::from_millis(200) {
             self.raised = Instant::now();
             self.stay_on_top();
@@ -420,7 +445,9 @@ impl Program {
         let theme = self.view.theme;
         let view = &mut self.view;
         let mut moving = false;
+        let began = Instant::now();
         let painted = self.gfx.paint(panel, &theme, |g| moving = view.frame(dt, &peaks, g));
+        self.pace.saw(began.elapsed());
         self.recover(painted);
         // After the last sound the meters still have to fall.
         self.dirty = moving || sounding || self.shown.moving();
@@ -451,12 +478,16 @@ impl Program {
     fn recover(&mut self, result: Result<()>) {
         let Err(error) = result else { return };
         eprintln!("drawing: {error}");
-        let queue = self.gfx.take_queue();
-        let size = (self.size.0 as u32, self.size.1 as u32);
-        if let Ok(gfx) = Gfx::new(self.window, size, self.scale, queue) {
-            self.gfx = gfx;
-            let _ = self.gfx.pose(self.shown.x);
-            self.dirty = true;
+        self.gfx.let_go();
+        let made = Gfx::new(self.window, (self.size.0 as u32, self.size.1 as u32), self.scale);
+        self.lost = made.is_err();
+        match made {
+            Ok(gfx) => {
+                self.gfx = gfx;
+                let _ = self.gfx.pose(self.shown.x);
+                self.dirty = true;
+            }
+            Err(error) => eprintln!("drawing again: {error}"),
         }
     }
 
@@ -525,7 +556,7 @@ impl Program {
             Change::Size(_) => {
                 let (left, top) = self.measure();
                 self.dirty = true;
-                self.frame();
+                self.draw();
                 self.put(left, top);
             }
             _ => {}
@@ -888,6 +919,10 @@ extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: LPARAM) 
                 p.tray.forget();
                 p.icon();
             });
+        }
+        // The part of Windows that draws the screen was started again, such as after a crash of the graphics driver.
+        WM_DWMCOMPOSITIONCHANGED => {
+            with(|p| p.recover(Err(Error::empty())));
         }
         // Its place may be on a screen that is gone.
         WM_DISPLAYCHANGE => {

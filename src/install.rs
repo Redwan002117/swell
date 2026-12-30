@@ -2,7 +2,7 @@
 //! "Installed apps" from where Windows removes it. All of it belongs to the user, so no administrator is needed.
 
 use crate::update::{self, Version};
-use crate::{CLASS, tray};
+use crate::{CLASS, apps, tray};
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -48,7 +48,14 @@ pub fn at_start(first: bool) -> bool {
                           downloaded file afterwards.\n\nIf you choose No, Swell runs from this file, so keep it where it is."
                 .to_string()
         }
-        None => return false,
+        // Without this the old one would just open, and this newer one would end.
+        None => match running().map(|pid| update::version_of(Path::new(&apps::path_of(pid)))) {
+            Some(Some(there)) if there < own => format!(
+                "Swell {there} is running. Install Swell {own} in its place?\n\nIt is copied to your programs. Your volumes \
+                 and settings stay, and you can delete the downloaded files afterwards."
+            ),
+            _ => return false,
+        },
     };
     if !ask(&question, MB_YESNO | MB_ICONQUESTION) {
         return false;
@@ -165,6 +172,16 @@ pub fn uninstall(quiet: bool) {
         .current_dir(std::env::temp_dir())
         .creation_flags(CREATE_NO_WINDOW.0)
         .spawn();
+}
+
+/// The copy that shows its icon now.
+fn running() -> Option<u32> {
+    unsafe {
+        let window = FindWindowW(CLASS, None).ok()?;
+        let mut pid = 0;
+        GetWindowThreadProcessId(window, Some(&mut pid));
+        (pid != 0).then_some(pid)
+    }
 }
 
 /// Asks the running copy to leave and waits for it.

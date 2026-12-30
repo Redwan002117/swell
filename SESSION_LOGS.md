@@ -316,3 +316,23 @@ On Windows 10 (the laptop) it starts and lists the apps. **Not checked:** its mi
 The signature of `swell.update` is valid with the key in the program, and both public downloads are identical to the built files. All six
 pages answer; the front page, changelog, download and features pages are the same as in `main`.
 **Not checked:** a running 0.2.4 updating itself to 0.2.5.
+
+## 2026-12-30 20:10: installing on the office PC failed (0.2.6)
+
+**Asked for:** what is wrong with Swell on the office PC (Windows 10, Smooth): clicks and updates; then a picture of "Swell could not be
+installed. Access is denied. (os error 5)"; and "Install on this computer" in the settings too.
+
+**Causes**
+- That PC still ran 0.2.1, which doesn't hear clicks under Smooth on Windows 10 (fixed in 0.2.3), so its update couldn't be started either.
+- A newer download only opened the older running copy and ended.
+- The first install worked. A click made during it opened the menu again before Swell could end. The installed copy waited for the old
+  one, and the second install could not replace its file.
+
+**Done:** Swell ignores clicks once it installs or quits. A newer download asks to replace an older running copy. The settings have
+"Install on this computer" while Swell runs from a file.
+
+**Files:** `src/main.rs`, `src/install.rs`, `src/apps.rs`, `src/settings.rs`, `src/ui.rs`, `src/ui/page.rs`, README, changelog, website.
+
+**Checked** on Windows 11: a click that waits behind "Quit Swell" kept 0.2.5 running and no longer does. With a test copy that has its own
+folders, window and registry keys: replacing an older copy with Yes and with No, and installing from the settings with more clicks and a
+second install behind it. Format, lint, 28 tests. The settings looked at. **Not checked:** the same on Windows 10, and the published file.

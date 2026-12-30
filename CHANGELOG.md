@@ -3,6 +3,17 @@
 What is under a version here becomes the text of its release and its part of https://swell.bohuvuj.com/changelog. So it is written
 for those who use Swell: what they will notice, in plain words. After a change run `node tools/changelog.mjs`.
 
+## 0.2.6 - 2026-12-30
+
+### Added
+
+- **Install from the settings.** As long as Swell runs from a downloaded file, "Install on this computer" is the first line of the settings too, not only in the menu.
+
+### Fixed
+
+- **"Swell could not be installed. Access is denied."** Installing can take some seconds, and a click on the icon in that time kept the old copy running. Swell now waits for no more clicks once it is installing or quitting.
+- **A newer download replaces an older Swell.** When an older one was running from a file, the new one only opened it and was gone. Now it asks whether to take its place.
+
 ## 0.2.5 - 2026-12-30
 
 ### Changed

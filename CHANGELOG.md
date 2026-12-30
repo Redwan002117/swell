@@ -3,6 +3,12 @@
 What is under a version here becomes the text of its release and its part of https://swell.bohuvuj.com/changelog. So it is written
 for those who use Swell: what they will notice, in plain words. After a change run `node tools/changelog.mjs`.
 
+## 0.2.5 - 2026-12-30
+
+### Changed
+
+- **A smaller program.** It is 735 KB now instead of 850 KB, and just as fast.
+
 ## 0.2.4 - 2026-12-30
 
 What changed is now inside Swell, not only on the website.

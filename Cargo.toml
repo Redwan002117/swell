@@ -1,6 +1,6 @@
 [package]
 name = "swell"
-version = "0.2.4"
+version = "0.2.5"
 edition = "2024"
 description = "A small volume mixer for the Windows tray"
 authors = ["Redwan Rashid Rico <redwan@bohuvuj.com>"]
@@ -60,7 +60,8 @@ features = [
 winresource = "0.1.34"
 
 [profile.release]
-opt-level = 3
+# Small. Setting 3 made the program 14% bigger, and a picture took the same time to draw.
+opt-level = "s"
 lto = "fat"
 codegen-units = 1
 panic = "abort"

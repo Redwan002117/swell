@@ -419,3 +419,10 @@ window (0x88980800), and the queue of the thread was lost with the first failure
 screen three times in a row, pictures looked at, 0 % while closed. On the laptop weak mode took 7.8 % of a core instead of 13.7 %, and 38 MB
 instead of 51. 30 tests, lint, format.
 **Not checked:** a real restart of `dwm.exe`, a real battery saver, a computer that is slow enough by itself.
+
+## 2026-12-31: the missing community files
+
+**Asked for:** the open points on GitHub's page "Community standards".
+**Done:** `CODE_OF_CONDUCT.md`, `CONTRIBUTING.md` (the part "Help out" of the README moved there) and `ACCESSIBILITY.md`, which says openly
+that screen readers and contrast themes don't work yet.
+**Checked:** every key and setting named there against the code; format, lint and tests. GitHub counts these files only once they are on `main`.

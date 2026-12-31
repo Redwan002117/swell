@@ -473,3 +473,14 @@ with a player in front only the player went to 80%, 86% and back to 100%; the sm
 
 **Done:** built and signed with `tools/release.ps1` (772,840 bytes, SHA-256 `21805cbcb096680dfad149fd9cdd432796bac612380f464eaffc7ed2d56c3442`),
 the size on the website corrected to 755 KB, `preview` merged into `main`, release and website published together.
+
+**Problem at publishing, fixed:** the first upload of the website took the pages from the local `main`, which was still that of 0.2.7, so the
+old pages went online again for some minutes. The second one took them from `origin/main`.
+
+**To publish the website:** `git fetch`, then `git archive origin/main:site`, never the local `main`. Afterwards look for the new version
+on https://swell.bohuvuj.com/changelog, because a finished upload doesn't say that it was the right one.
+
+**Checked:** the published `swell.exe` is the signed one byte for byte, `swell.update` names 0.2.8, GitHub's community page is at 100%, and the
+forms for issues and discussions show.
+
+**Not checked:** updating from 0.2.7 by a click.

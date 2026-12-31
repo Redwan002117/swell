@@ -88,7 +88,7 @@ the notes of [the release](https://github.com/Redwan002117/swell/releases/latest
     <td valign="top">
       <b>General</b><br>Start with Windows, remember the volume of each app, look for updates, and read what changed.<br><br>
       <b>Look</b><br>Light, dark or the same as Windows. Three sizes, seven colours.<br><br>
-      <b>Shortcuts</b><br>Two that work in every program: one opens the mixer, one mutes everything. They need <kbd>Ctrl</kbd>, <kbd>Alt</kbd> or <kbd>Win</kbd>, and Swell says so if another program already has them.<br><br>
+      <b>Shortcuts</b><br>Six that work in every program: open the mixer, louder, quieter, louder and quieter for only the app you are using, and mute everything. If that app plays nothing, its two keys change the main volume. The new volume shows for a moment next to the tray. You choose the keys. They need <kbd>Ctrl</kbd>, <kbd>Alt</kbd> or <kbd>Win</kbd>, and Swell says so if another program already has them.<br><br>
       <b>Apps in the list</b><br>Hide an app, or bring it back.
     </td>
   </tr>
@@ -122,6 +122,8 @@ The program is `target\release\swell.exe`. It runs by itself: there is nothing e
 ## What to know
 
 - **Windows 10** shows a solid panel. The blurred glass behind it needs Windows 11.
+- **Slow computers** get 30 pictures a second instead of 60 and no movement when it opens. Swell notices by itself: no
+  graphics driver that works, Windows saves the battery, or the pictures take too long.
 - **Choosing outputs** uses two parts of Windows that Microsoft has not documented. A Windows update could break those
   two. The volumes don't depend on them.
 - **Bluetooth headsets** can show up twice in Windows: once for music, and once for calls, which sounds poor. Swell
@@ -129,7 +131,8 @@ The program is `target\release\swell.exe`. It runs by itself: there is nothing e
 - **What it keeps:** the volume you gave each app and your settings, in the registry under
   `HKEY_CURRENT_USER\Software\Swell`. Nothing leaves your computer.
 - **Some older players** change their output only after a restart.
-- **Not there yet:** screen reader support, recording apps, more than one microphone.
+- **Not there yet:** screen reader support, recording apps, more than one microphone. [ACCESSIBILITY.md](ACCESSIBILITY.md)
+  says what works with the keyboard and what is missing.
 
 ## How it is made
 
@@ -141,6 +144,7 @@ The program is `target\release\swell.exe`. It runs by itself: there is nothing e
 | `src/ui/page.rs` | The settings page |
 | `src/settings.rs` | The settings, and where they are kept |
 | `src/draw.rs` | Direct2D drawing and the blurred glass |
+| `src/pace.rs` | Goes easy on slow computers |
 | `src/tray.rs` | Tray icon, its menu and starting with Windows |
 | `src/memory.rs` | The volumes it remembers |
 | `src/main.rs` | The window |
@@ -150,19 +154,9 @@ The program is `target\release\swell.exe`. It runs by itself: there is nothing e
 
 ## Help out
 
-Problems and ideas are welcome as [issues](https://github.com/Redwan002117/swell/issues), and so are pull requests to
-the `preview` branch. Before you send one:
-
-```powershell
-cargo fmt --check
-cargo clippy --all-targets -- -D warnings
-cargo test
-```
-
-If people will notice your change, add a line under the next version in `CHANGELOG.md` and run `node tools/changelog.mjs`.
-
-For a problem with sound, say which Windows you have (`winver`) and add what `swell.exe --list | more` prints. It lists
-the names of your sound devices and programs, so read it before you post it.
+Questions, ideas and pictures of your setup belong in the [discussions](https://github.com/Redwan002117/swell/discussions),
+problems in the [issues](https://github.com/Redwan002117/swell/issues). Pull requests go to the `preview` branch. [CONTRIBUTING.md](CONTRIBUTING.md) says how, and the [code of conduct](CODE_OF_CONDUCT.md) how we
+treat each other.
 
 Found a hole in its security? Please read [SECURITY.md](SECURITY.md) and report it in private.
 

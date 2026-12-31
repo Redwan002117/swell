@@ -1,0 +1,16 @@
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please look whether somebody already had this idea. If so, give it your vote with the arrow. Ideas that get built move to an issue.
+  - type: textarea
+    id: want
+    attributes:
+      label: What would you like to do?
+      description: Say what you want to get done, not only what should be built.
+    validations:
+      required: true
+  - type: textarea
+    id: today
+    attributes:
+      label: How do you do it today?

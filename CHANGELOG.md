@@ -3,6 +3,20 @@
 What is under a version here becomes the text of its release and its part of https://swell.bohuvuj.com/changelog. So it is written
 for those who use Swell: what they will notice, in plain words. After a change run `node tools/changelog.mjs`.
 
+## 0.2.8 - 2026-12-31
+
+### Added
+
+- **Louder and quieter from any program.** Choose keys for both in the settings, next to the ones for opening and muting. Each press is 2%, and holding them goes on. The new volume shows for a moment next to the tray, and what you type still goes to the program in front.
+- **Louder and quieter only for the app you are using.** Two more shortcuts change the program in front, such as a game, and leave your call as it is. If that program plays nothing, they change the main volume.
+- **Smoother to look at.** Pages come in from the side, the list rolls out when Swell opens, what you close fades away, and the numbers run along with the bars. If you switched off animations in Windows, all of it stays still.
+- **Easier on slow computers.** Where the pictures can't keep up, without a working graphics driver, or while Windows saves the battery, Swell draws 30 pictures a second instead of 60 and leaves out what only decorates. It looks the same, and it notices all that by itself.
+
+### Fixed
+
+- **Swell comes back after a black screen.** When the graphics driver crashed and Windows started the screen again, Swell's window stayed empty until you started Swell again. Now it draws again right away.
+- **Less work for Windows 10.** Swell no longer asks it for a layer of glass that is never seen there.
+
 ## 0.2.7 - 2026-12-30
 
 ### Added

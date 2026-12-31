@@ -7,6 +7,7 @@ mod draw;
 mod install;
 mod memory;
 mod notes;
+mod pace;
 mod settings;
 mod tray;
 mod ui;
@@ -14,13 +15,15 @@ mod update;
 
 use audio::{Cmd, Shared};
 use draw::{Gfx, MARGIN};
-use settings::{Accent, Change, Keys, Look, SHORTCUTS, Settings};
+use pace::Pace;
+use settings::{Accent, Change, Keys, Look, SHORTCUTS, Settings, Which};
 use std::cell::RefCell;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::mpsc::Sender;
 use std::time::{Duration, Instant};
 use tray::Heard;
 use ui::{Action, Key, Link, Page, Search, Spring, View, WIDTH};
+use windows::System::DispatcherQueueController;
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Dwm::*;
 use windows::Win32::Graphics::Gdi::*;
@@ -43,6 +46,9 @@ const WM_TRAY: u32 = WM_APP + 3;
 const WM_NEWS: u32 = WM_APP + 4;
 const WM_INSTALL: u32 = WM_APP + 5;
 
+/// How long the volume stays on the screen after a shortcut.
+pub const PEEK: Duration = Duration::from_millis(1500);
+
 /// Swell is about to end. Windows hands out the end only after everything else that waits, so a click that was made in the
 /// meantime would open the menu again, and the open menu would keep Swell running.
 static LEAVING: AtomicBool = AtomicBool::new(false);
@@ -56,6 +62,9 @@ enum Click {
 struct Program {
     window: HWND,
     gfx: Gfx,
+    /// Drawing could not be started again yet.
+    lost: bool,
+    _queue: DispatcherQueueController,
     view: View,
     sound: Sender<Cmd>,
     shared: Shared,
@@ -63,10 +72,16 @@ struct Program {
     /// 0 is hidden and 1 is open.
     shown: Spring,
     open: bool,
+    /// It only shows the volume after a shortcut, until then. It never takes the keyboard.
+    peek: bool,
+    until: Instant,
+    /// How many steps of the app in front were already shown.
+    steps: u32,
     closed: Instant,
     /// Where the mouse was pressed when that closed it.
     pressed: Option<POINT>,
     last: Instant,
+    pace: Pace,
     /// When it last made sure that nothing covers it.
     raised: Instant,
     dirty: bool,
@@ -75,7 +90,7 @@ struct Program {
     /// The point it opened over.
     at: POINT,
     /// The shortcuts Windows was asked for.
-    armed: [u32; 2],
+    armed: [u32; SHORTCUTS.len()],
     /// The last key on the icon.
     keyed: Instant,
     /// Windows let us take the keyboard, so it will also tell us when we lose it.
@@ -206,26 +221,33 @@ fn main() -> Result<()> {
         let (sound, shared) = audio::start(tray::remembers(), move || {
             let _ = PostMessageW(Some(HWND(handle as _)), WM_SNAP, WPARAM(0), LPARAM(0));
         });
-        let gfx = Gfx::new(window, (100, 100), 1., None)?;
+        let queue = draw::queue()?;
+        let gfx = Gfx::new(window, (100, 100), 1.)?;
         let tray = tray::Tray::new(window, WM_TRAY);
         PROGRAM.set(Some(Program {
             window,
             gfx,
+            lost: false,
+            _queue: queue,
             view: View::new(ui::theme(false, None, glass)),
             sound,
             shared,
             tray,
             shown: Spring::at(0.),
             open: false,
+            peek: false,
+            until: Instant::now(),
+            steps: 0,
             closed: Instant::now() - Duration::from_secs(1),
             pressed: None,
             last: Instant::now(),
+            pace: Pace::default(),
             raised: Instant::now(),
             dirty: false,
             scale: 1.,
             size: (100, 100),
             at: POINT::default(),
-            armed: [0; 2],
+            armed: Default::default(),
             keyed: Instant::now(),
             active: false,
             click: Click::Nothing,
@@ -291,29 +313,34 @@ fn main() -> Result<()> {
 }
 
 impl Program {
-    /// Opens over the point that was clicked, on that screen.
-    fn show(&mut self, at: POINT) {
-        self.at = at;
+    /// Opens over the point that was clicked, on that screen. `peek`: only the volume, for a moment.
+    fn show(&mut self, at: POINT, peek: bool) {
+        (self.at, self.peek) = (at, peek);
         self.view.settings = Settings::load();
         self.dress();
         let mut motion = BOOL(1);
         unsafe {
             let _ = SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, Some(&mut motion as *mut _ as _), Default::default());
         }
-        self.view.motion = motion.as_bool();
+        let weak = self.gfx.software || pace::saving();
+        self.pace = Pace::start(weak);
+        self.view.motion = motion.as_bool() && !weak;
         let (left, top) = self.measure();
         let snap = self.shared.snap.lock().unwrap().clone();
-        self.view.open(snap);
+        self.view.open(snap, if peek { Page::Peek } else { Page::Mixer });
         if update::busy() {
             self.view.search = Search::Installing;
         }
-        let _ = self.sound.send(Cmd::Show);
+        if !peek {
+            let _ = self.sound.send(Cmd::Show);
+        }
         self.open = true;
-        self.shown = Spring::at(0.001);
+        // Coming back while it still fades, it goes on from there.
+        self.shown = Spring::at(self.shown.x.clamp(0.001, 0.6));
         self.shown.to = 1.;
         self.last = Instant::now() - Duration::from_millis(16);
         self.dirty = true;
-        self.frame();
+        self.draw();
         self.put(left, top);
     }
 
@@ -333,8 +360,9 @@ impl Program {
     }
 
     fn put(&self, left: i32, top: i32) {
+        let how = if self.peek { SWP_SHOWWINDOW | SWP_NOACTIVATE } else { SWP_SHOWWINDOW };
         unsafe {
-            let _ = SetWindowPos(self.window, Some(HWND_TOPMOST), left, top, self.size.0, self.size.1, SWP_SHOWWINDOW);
+            let _ = SetWindowPos(self.window, Some(HWND_TOPMOST), left, top, self.size.0, self.size.1, how);
         }
     }
 
@@ -350,7 +378,7 @@ impl Program {
             self.scale = dpi as f32 / 96. * self.view.settings.size.scale();
             let list = |r: RECT| [r.left, r.top, r.right, r.bottom];
             let free = (about.rcWork.bottom - about.rcWork.top) as f32 / self.scale;
-            self.view.max_height = (free - 90.).min(680.);
+            self.view.max_height = if self.peek { ui::PEEK } else { (free - 90.).min(680.) };
             let scale = self.scale;
             let px = |v: f32| (v * scale).round() as i32;
             let size = (px(WIDTH + MARGIN * 2.), px(self.view.max_height + MARGIN * 2.));
@@ -367,8 +395,10 @@ impl Program {
     fn hide(&mut self) {
         if self.open {
             self.open = false;
-            self.closed = Instant::now();
-            self.pressed = main_button_down().then(mouse);
+            if !self.peek {
+                self.closed = Instant::now();
+                self.pressed = main_button_down().then(mouse);
+            }
             self.shown.to = 0.;
             self.view.up();
             self.view.listening = None;
@@ -383,13 +413,29 @@ impl Program {
         ui::rect(MARGIN, self.size.1 as f32 / self.scale - MARGIN - h, WIDTH, h)
     }
 
-    /// Draws when something changed. False when there was nothing to do.
+    /// The next picture, when it is time for one. False when there was nothing to do.
     fn frame(&mut self) -> bool {
-        let dt = self.last.elapsed().as_secs_f32().min(0.05);
-        self.last = Instant::now();
-        if !self.active && self.open && self.clicked_outside() {
+        let over = match self.peek {
+            true => Instant::now() > self.until && !self.view.dragging(),
+            false => !self.active && self.clicked_outside(),
+        };
+        if self.open && over {
             self.hide();
         }
+        !(pace::calm() && self.last.elapsed() < pace::EASY) && self.draw()
+    }
+
+    /// Draws when something changed. False when there was nothing to do.
+    fn draw(&mut self) -> bool {
+        if self.lost {
+            self.recover(Err(Error::empty()));
+            if self.lost {
+                // Windows may need a moment.
+                std::thread::sleep(Duration::from_millis(50));
+            }
+        }
+        let dt = self.last.elapsed().as_secs_f32().min(0.05);
+        self.last = Instant::now();
         if self.open && self.raised.elapsed() > Duration::from_millis(200) {
             self.raised = Instant::now();
             self.stay_on_top();
@@ -420,7 +466,9 @@ impl Program {
         let theme = self.view.theme;
         let view = &mut self.view;
         let mut moving = false;
+        let began = Instant::now();
         let painted = self.gfx.paint(panel, &theme, |g| moving = view.frame(dt, &peaks, g));
+        self.pace.saw(began.elapsed());
         self.recover(painted);
         // After the last sound the meters still have to fall.
         self.dirty = moving || sounding || self.shown.moving();
@@ -451,12 +499,16 @@ impl Program {
     fn recover(&mut self, result: Result<()>) {
         let Err(error) = result else { return };
         eprintln!("drawing: {error}");
-        let queue = self.gfx.take_queue();
-        let size = (self.size.0 as u32, self.size.1 as u32);
-        if let Ok(gfx) = Gfx::new(self.window, size, self.scale, queue) {
-            self.gfx = gfx;
-            let _ = self.gfx.pose(self.shown.x);
-            self.dirty = true;
+        self.gfx.let_go();
+        let made = Gfx::new(self.window, (self.size.0 as u32, self.size.1 as u32), self.scale);
+        self.lost = made.is_err();
+        match made {
+            Ok(gfx) => {
+                self.gfx = gfx;
+                let _ = self.gfx.pose(self.shown.x);
+                self.dirty = true;
+            }
+            Err(error) => eprintln!("drawing again: {error}"),
         }
     }
 
@@ -488,6 +540,9 @@ impl Program {
     }
 
     fn act(&mut self, actions: Vec<Action>) {
+        if !actions.is_empty() {
+            self.until = Instant::now() + PEEK;
+        }
         for action in actions {
             match action {
                 Action::Sound(cmd) => {
@@ -525,7 +580,7 @@ impl Program {
             Change::Size(_) => {
                 let (left, top) = self.measure();
                 self.dirty = true;
-                self.frame();
+                self.draw();
                 self.put(left, top);
             }
             _ => {}
@@ -544,7 +599,10 @@ impl Program {
             unsafe {
                 let _ = UnregisterHotKey(Some(self.window), at as i32 + 1);
                 if code != 0 {
-                    let held = HOT_KEY_MODIFIERS(code >> 16) | MOD_NOREPEAT;
+                    let held = HOT_KEY_MODIFIERS(code >> 16);
+                    // Held down, the volume goes on, but opening and muting happen once.
+                    let steps = !matches!(which, Which::Open | Which::Mute);
+                    let held = if steps { held } else { held | MOD_NOREPEAT };
                     let given = RegisterHotKey(Some(self.window), at as i32 + 1, held, code & 0xFFFF);
                     self.view.taken[at] = given.is_err();
                 }
@@ -575,6 +633,56 @@ impl Program {
 
     fn told_twice(&mut self) -> bool {
         std::mem::replace(&mut self.keyed, Instant::now()).elapsed() < Duration::from_millis(200)
+    }
+
+    /// Shows the volume next to the tray, unless the flyout is open. Without an output there is nothing to show.
+    fn show_volume(&mut self) -> bool {
+        let any = self.shared.snap.lock().unwrap().output.is_some();
+        if any && !self.open {
+            self.active = false;
+            self.show(tray_corner(), true);
+        }
+        self.until = Instant::now() + PEEK;
+        any
+    }
+
+    /// The sound thread knows by now which volume it changed for the shortcut.
+    fn show_step(&mut self) {
+        let (steps, app) = {
+            let snap = self.shared.snap.lock().unwrap();
+            (snap.steps, snap.stepped.clone())
+        };
+        if std::mem::replace(&mut self.steps, steps) == steps {
+            return;
+        }
+        let new = !self.open || self.view.front.is_none();
+        if !self.show_volume() {
+            return;
+        }
+        if new && app.is_some() && self.peek {
+            // Its streams and its level, until the small window closes.
+            let _ = self.sound.send(Cmd::Show);
+        }
+        self.view.front = app;
+        self.dirty = true;
+    }
+
+    fn pressed_keys(&mut self, which: Which) {
+        if let Which::AppLouder | Which::AppQuieter = which {
+            let _ = self.sound.send(Cmd::Step(apps::in_front(), which == Which::AppLouder));
+            return;
+        }
+        self.view.front = None;
+        if !self.show_volume() {
+            return;
+        }
+        match which {
+            Which::Mute => self.mute_everything(),
+            _ => {
+                let actions = self.view.nudge(which == Which::Louder);
+                self.act(actions);
+            }
+        }
     }
 
     fn mute_everything(&mut self) {
@@ -679,7 +787,7 @@ fn update_here(window: HWND) {
 
 /// Opens the flyout with one of its further pages.
 fn open_page(window: HWND, page: Page) {
-    if with(|p| p.open) == Some(false) {
+    if with(|p| p.open && !p.peek) == Some(false) {
         with(|p| (p.closed, p.pressed) = (Instant::now() - Duration::from_secs(1), None));
         toggle(window, None);
     }
@@ -704,7 +812,7 @@ fn tray_corner() -> POINT {
 fn toggle(window: HWND, at: Option<POINT>) {
     let point = at.unwrap_or_else(mouse);
     let opened = with(|p| {
-        if p.open {
+        if p.open && !p.peek {
             p.hide();
             return false;
         }
@@ -714,7 +822,7 @@ fn toggle(window: HWND, at: Option<POINT>) {
         if since < Duration::from_millis(300) || same && since < Duration::from_secs(3) {
             return false;
         }
-        p.show(point);
+        p.show(point, false);
         true
     });
     if opened == Some(true) {
@@ -736,6 +844,7 @@ extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: LPARAM) 
         WM_SNAP => {
             with(|p| {
                 p.icon();
+                p.show_step();
                 if p.open {
                     let snap = p.shared.snap.lock().unwrap().clone();
                     p.view.update(snap);
@@ -792,8 +901,12 @@ extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: LPARAM) 
         },
         WM_HOTKEY if w.0 == 1 => toggle(window, Some(tray_corner())),
         WM_HOTKEY => {
-            with(Program::mute_everything);
+            if let Some(which) = SHORTCUTS.into_iter().find(|which| *which as usize + 1 == w.0) {
+                with(|p| p.pressed_keys(which));
+            }
         }
+        // A click on the small window with the volume leaves the keyboard where it is.
+        WM_MOUSEACTIVATE if with(|p| p.peek) == Some(true) => return LRESULT(MA_NOACTIVATE as isize),
         WM_ACTIVATE if w.0 & 0xFFFF == 0 => {
             with(|p| p.hide());
         }
@@ -888,6 +1001,10 @@ extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: LPARAM) 
                 p.tray.forget();
                 p.icon();
             });
+        }
+        // The part of Windows that draws the screen was started again, such as after a crash of the graphics driver.
+        WM_DWMCOMPOSITIONCHANGED => {
+            with(|p| p.recover(Err(Error::empty())));
         }
         // Its place may be on a screen that is gone.
         WM_DISPLAYCHANGE => {

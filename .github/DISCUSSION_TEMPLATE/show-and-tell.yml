@@ -1,0 +1,8 @@
+body:
+  - type: textarea
+    id: show
+    attributes:
+      label: What do you want to show?
+      description: Your desk, your colours, a script around Swell, a video. Pictures can be dropped here. Look at them first, because they may show the names of your devices and programs.
+    validations:
+      required: true

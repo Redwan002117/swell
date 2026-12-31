@@ -131,7 +131,8 @@ The program is `target\release\swell.exe`. It runs by itself: there is nothing e
 - **What it keeps:** the volume you gave each app and your settings, in the registry under
   `HKEY_CURRENT_USER\Software\Swell`. Nothing leaves your computer.
 - **Some older players** change their output only after a restart.
-- **Not there yet:** screen reader support, recording apps, more than one microphone.
+- **Not there yet:** screen reader support, recording apps, more than one microphone. [ACCESSIBILITY.md](ACCESSIBILITY.md)
+  says what works with the keyboard and what is missing.
 
 ## How it is made
 
@@ -154,18 +155,8 @@ The program is `target\release\swell.exe`. It runs by itself: there is nothing e
 ## Help out
 
 Problems and ideas are welcome as [issues](https://github.com/Redwan002117/swell/issues), and so are pull requests to
-the `preview` branch. Before you send one:
-
-```powershell
-cargo fmt --check
-cargo clippy --all-targets -- -D warnings
-cargo test
-```
-
-If people will notice your change, add a line under the next version in `CHANGELOG.md` and run `node tools/changelog.mjs`.
-
-For a problem with sound, say which Windows you have (`winver`) and add what `swell.exe --list | more` prints. It lists
-the names of your sound devices and programs, so read it before you post it.
+the `preview` branch. [CONTRIBUTING.md](CONTRIBUTING.md) says how, and the [code of conduct](CODE_OF_CONDUCT.md) how we
+treat each other.
 
 Found a hole in its security? Please read [SECURITY.md](SECURITY.md) and report it in private.
 

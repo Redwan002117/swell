@@ -47,7 +47,7 @@ const WM_NEWS: u32 = WM_APP + 4;
 const WM_INSTALL: u32 = WM_APP + 5;
 
 /// How long the volume stays on the screen after a shortcut.
-const PEEK: Duration = Duration::from_millis(1500);
+pub const PEEK: Duration = Duration::from_millis(1500);
 
 /// Swell is about to end. Windows hands out the end only after everything else that waits, so a click that was made in the
 /// meantime would open the menu again, and the open menu would keep Swell running.
@@ -75,6 +75,8 @@ struct Program {
     /// It only shows the volume after a shortcut, until then. It never takes the keyboard.
     peek: bool,
     until: Instant,
+    /// How many steps of the app in front were already shown.
+    steps: u32,
     closed: Instant,
     /// Where the mouse was pressed when that closed it.
     pressed: Option<POINT>,
@@ -235,6 +237,7 @@ fn main() -> Result<()> {
             open: false,
             peek: false,
             until: Instant::now(),
+            steps: 0,
             closed: Instant::now() - Duration::from_secs(1),
             pressed: None,
             last: Instant::now(),
@@ -598,7 +601,7 @@ impl Program {
                 if code != 0 {
                     let held = HOT_KEY_MODIFIERS(code >> 16);
                     // Held down, the volume goes on, but opening and muting happen once.
-                    let steps = matches!(which, Which::Louder | Which::Quieter);
+                    let steps = !matches!(which, Which::Open | Which::Mute);
                     let held = if steps { held } else { held | MOD_NOREPEAT };
                     let given = RegisterHotKey(Some(self.window), at as i32 + 1, held, code & 0xFFFF);
                     self.view.taken[at] = given.is_err();
@@ -643,7 +646,33 @@ impl Program {
         any
     }
 
+    /// The sound thread knows by now which volume it changed for the shortcut.
+    fn show_step(&mut self) {
+        let (steps, app) = {
+            let snap = self.shared.snap.lock().unwrap();
+            (snap.steps, snap.stepped.clone())
+        };
+        if std::mem::replace(&mut self.steps, steps) == steps {
+            return;
+        }
+        let new = !self.open || self.view.front.is_none();
+        if !self.show_volume() {
+            return;
+        }
+        if new && app.is_some() && self.peek {
+            // Its streams and its level, until the small window closes.
+            let _ = self.sound.send(Cmd::Show);
+        }
+        self.view.front = app;
+        self.dirty = true;
+    }
+
     fn pressed_keys(&mut self, which: Which) {
+        if let Which::AppLouder | Which::AppQuieter = which {
+            let _ = self.sound.send(Cmd::Step(apps::in_front(), which == Which::AppLouder));
+            return;
+        }
+        self.view.front = None;
         if !self.show_volume() {
             return;
         }
@@ -815,6 +844,7 @@ extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: LPARAM) 
         WM_SNAP => {
             with(|p| {
                 p.icon();
+                p.show_step();
                 if p.open {
                     let snap = p.shared.snap.lock().unwrap().clone();
                     p.view.update(snap);

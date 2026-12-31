@@ -38,6 +38,17 @@ pub struct Level {
     pub muted: bool,
 }
 
+impl Level {
+    /// One press of a shortcut: to the next even number, as the keys of Windows do. Louder ends muting, but quieter must never be
+    /// what makes a muted computer play.
+    pub fn step(self, louder: bool) -> Level {
+        // A little room, because 0.46 is not exactly 23 steps.
+        let steps = self.volume * 50.;
+        let volume = if louder { (steps + 0.02).floor() + 1. } else { (steps - 0.02).ceil() - 1. } / 50.;
+        Level { volume: volume.clamp(0., 1.), muted: self.muted && !louder }
+    }
+}
+
 #[derive(Clone)]
 pub struct App {
     pub key: String,
@@ -60,6 +71,9 @@ pub struct Snap {
     pub master: Level,
     pub mic: Option<(Device, Level)>,
     pub apps: Vec<App>,
+    /// How often `Cmd::Step` was done, and which app the last one changed. None is the main volume.
+    pub steps: u32,
+    pub stepped: Option<String>,
 }
 
 #[derive(Clone, Default)]
@@ -78,6 +92,8 @@ pub enum Cmd {
     Master(f32),
     MuteMaster(bool),
     MuteMic(bool),
+    /// Louder or quieter for this program, or for everything when it plays nothing.
+    Step(u32, bool),
     App(String, f32),
     MuteApp(String, bool),
     Default(String),
@@ -179,6 +195,10 @@ struct Worker {
     looks: HashMap<String, (String, Option<Arc<Icon>>)>,
     routes: HashMap<u32, Option<String>>,
     visible: bool,
+    steps: u32,
+    stepped: Option<String>,
+    /// The program that was in front for the last step, and when.
+    front: Option<(String, Instant)>,
 }
 
 struct Main {
@@ -219,6 +239,9 @@ impl Worker {
                 looks: HashMap::new(),
                 routes: HashMap::new(),
                 visible: false,
+                steps: 0,
+                stepped: None,
+                front: None,
             })
         }
     }
@@ -271,6 +294,10 @@ impl Worker {
                         self.memory = on.then(Memory::load);
                     }
                     Cmd::Changed => stale = true,
+                    Cmd::Step(pid, louder) => {
+                        self.step(pid, louder);
+                        stale = true;
+                    }
                     other => sessions |= self.act(other),
                 }
             }
@@ -297,6 +324,39 @@ impl Worker {
                 read = Instant::now();
             }
         }
+    }
+
+    fn step(&mut self, pid: u32, louder: bool) {
+        if !self.visible {
+            self.find_sessions();
+        }
+        let key = apps::who(pid).key();
+        let now = Instant::now();
+        // One that falls silent while the keys are held must not hand the rest of the way to the main volume.
+        let same = self.front.as_ref().is_some_and(|(last, at)| *last == key && now - *at < crate::PEEK);
+        if !same {
+            self.stepped = self.sessions.iter().any(|s| s.key == key && s.playing).then(|| key.clone());
+        }
+        let stream = self.stepped.as_ref().and_then(|key| {
+            let mut own = self.sessions.iter().filter(|s| s.key == *key);
+            own.clone().find(|s| s.playing).or_else(|| own.next())
+        });
+        self.front = Some((key, now));
+        self.steps = self.steps.wrapping_add(1);
+        let before = match (stream, &self.main) {
+            (Some(s), _) => stream_level(&s.volume),
+            (None, Some(main)) => level(&main.volume),
+            (None, None) => return,
+        };
+        if stream.is_none() {
+            self.stepped = None;
+        }
+        let to = before.step(louder);
+        let app = self.stepped.clone();
+        if before.muted != to.muted {
+            self.act(app.clone().map_or(Cmd::MuteMaster(to.muted), |key| Cmd::MuteApp(key, to.muted)));
+        }
+        self.act(app.map_or(Cmd::Master(to.volume), |key| Cmd::App(key, to.volume)));
     }
 
     /// Does what the window asked. True when apps must be looked up again.
@@ -494,7 +554,13 @@ impl Worker {
                 }
             }
         }
+        // Hidden, nobody looks after the apps. The old list is closer to the truth than none.
+        if !self.visible && self.sessions.is_empty() {
+            list = self.shared.snap.lock().unwrap().apps.clone();
+        }
         let snap = Snap {
+            steps: self.steps,
+            stepped: self.stepped.clone(),
             outputs: self.outputs.iter().map(|(d, _)| d.clone()).collect(),
             output: self.main.as_ref().map(|m| m.device.clone()),
             master: self.main.as_ref().map(|m| level(&m.volume)).unwrap_or_default(),

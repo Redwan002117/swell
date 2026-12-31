@@ -51,10 +51,13 @@ pub enum Which {
     Mute,
     Louder,
     Quieter,
+    /// The app in front, or the main volume when that one plays nothing.
+    AppLouder,
+    AppQuieter,
 }
 
 /// As they stand in the settings.
-pub const SHORTCUTS: [Which; 4] = [Which::Open, Which::Louder, Which::Quieter, Which::Mute];
+pub const SHORTCUTS: [Which; 6] = [Which::Open, Which::Louder, Which::Quieter, Which::AppLouder, Which::AppQuieter, Which::Mute];
 
 impl Which {
     /// Where its keys are kept.
@@ -64,6 +67,8 @@ impl Which {
             Which::Mute => w!("MuteKeys"),
             Which::Louder => w!("LouderKeys"),
             Which::Quieter => w!("QuieterKeys"),
+            Which::AppLouder => w!("AppLouderKeys"),
+            Which::AppQuieter => w!("AppQuieterKeys"),
         }
     }
 }
@@ -160,7 +165,11 @@ impl Settings {
                 Some(2) => Size::Large,
                 _ => Size::Normal,
             },
-            keys: [Which::Open, Which::Mute, Which::Louder, Which::Quieter].map(keys),
+            keys: {
+                let mut all: [Keys; SHORTCUTS.len()] = Default::default();
+                SHORTCUTS.into_iter().for_each(|which| all[which as usize] = keys(which));
+                all
+            },
             hidden: hidden(),
         }
     }
@@ -329,7 +338,7 @@ mod tests {
         places.sort();
         places.dedup();
         slots.sort();
-        assert_eq!((places.len(), slots), (4, vec![0, 1, 2, 3]));
+        assert_eq!((places.len(), slots), (6, vec![0, 1, 2, 3, 4, 5]));
     }
 
     #[test]

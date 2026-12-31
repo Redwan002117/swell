@@ -1,4 +1,4 @@
-name: Question or other issue
+name: Something else
 description: Anything that is neither a bug nor an idea
 labels: [question]
 body:
@@ -6,7 +6,7 @@ body:
     id: about
     attributes:
       label: What is it about?
-      description: Ask your question, or say what is unclear or missing, also in the README or the wiki.
+      description: Say what is unclear or missing, also in the README or the wiki. Questions are quicker in the discussions.
     validations:
       required: true
   - type: textarea

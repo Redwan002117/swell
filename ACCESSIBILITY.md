@@ -6,11 +6,11 @@ page says what works, what doesn't, and how to tell us.
 ## What works
 
 - **Only the keyboard.** <kbd>Tab</kbd> and the arrows up and down move through the window, left and right change a volume,
-  <kbd>Enter</kbd> or <kbd>Space</kbd> presses, <kbd>M</kbd> mutes, <kbd>O</kbd> chooses the output, <kbd>Esc</kbd> closes. You can set a
-  shortcut that opens Swell from anywhere.
+  <kbd>Enter</kbd> or <kbd>Space</kbd> presses, <kbd>M</kbd> mutes, <kbd>O</kbd> chooses the output, <kbd>Esc</kbd> closes. In the settings
+  you can choose keys that open Swell, make everything louder or quieter, or mute it, from any program.
 - **Larger.** Swell follows the scaling of Windows for each screen, and has three sizes of its own in the settings.
 - **Light or dark**, with seven colours.
-- **Less movement.** If you switch off "Animation effects" in Windows, Swell opens without moving.
+- **Less movement.** If you switch off "Animation effects" in Windows, nothing in Swell slides or fades.
 - **Swapped mouse buttons** are respected.
 
 ## What doesn't work yet

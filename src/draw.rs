@@ -36,6 +36,8 @@ pub struct Gfx {
     /// Text that was drawn before, so it is not measured again 60 times a second.
     texts: HashMap<Text, (IDWriteTextLayout, u32)>,
     turn: u32,
+    /// How much of everything that is drawn can be seen.
+    veil: f32,
     glass_at: Rect,
     brush: ID2D1SolidColorBrush,
     context: ID2D1DeviceContext,
@@ -130,6 +132,7 @@ impl Gfx {
                 clips: vec![],
                 texts: HashMap::new(),
                 turn: 0,
+                veil: 1.,
                 glass_at: Rect::default(),
                 brush,
                 context,
@@ -308,7 +311,7 @@ impl Gfx {
     }
 
     fn ink(&self, c: Color) {
-        unsafe { self.brush.SetColor(&D2D1_COLOR_F { r: c.0, g: c.1, b: c.2, a: c.3 }) }
+        unsafe { self.brush.SetColor(&D2D1_COLOR_F { r: c.0, g: c.1, b: c.2, a: c.3 * self.veil }) }
     }
 }
 
@@ -338,6 +341,10 @@ impl Gfx {
 }
 
 impl Painter for Gfx {
+    fn veil(&mut self, seen: f32) {
+        self.veil = seen;
+    }
+
     fn fill(&mut self, r: Rect, radius: f32, color: Color) {
         if color.3 > 0.002 && r.w > 0. && r.h > 0. {
             self.ink(color);
@@ -399,7 +406,14 @@ impl Painter for Gfx {
         }
         let bitmap = &self.icons[&app.key].1;
         unsafe {
-            self.context.DrawBitmap(bitmap, Some(&sides(r)), alpha, D2D1_INTERPOLATION_MODE_HIGH_QUALITY_CUBIC, None, None);
+            self.context.DrawBitmap(
+                bitmap,
+                Some(&sides(r)),
+                alpha * self.veil,
+                D2D1_INTERPOLATION_MODE_HIGH_QUALITY_CUBIC,
+                None,
+                None,
+            );
         }
     }
 

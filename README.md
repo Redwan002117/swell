@@ -88,7 +88,7 @@ the notes of [the release](https://github.com/Redwan002117/swell/releases/latest
     <td valign="top">
       <b>General</b><br>Start with Windows, remember the volume of each app, look for updates, and read what changed.<br><br>
       <b>Look</b><br>Light, dark or the same as Windows. Three sizes, seven colours.<br><br>
-      <b>Shortcuts</b><br>Two that work in every program: one opens the mixer, one mutes everything. They need <kbd>Ctrl</kbd>, <kbd>Alt</kbd> or <kbd>Win</kbd>, and Swell says so if another program already has them.<br><br>
+      <b>Shortcuts</b><br>Four that work in every program: open the mixer, louder, quieter, and mute everything. The new volume shows for a moment next to the tray. You choose the keys. They need <kbd>Ctrl</kbd>, <kbd>Alt</kbd> or <kbd>Win</kbd>, and Swell says so if another program already has them.<br><br>
       <b>Apps in the list</b><br>Hide an app, or bring it back.
     </td>
   </tr>
@@ -154,8 +154,8 @@ The program is `target\release\swell.exe`. It runs by itself: there is nothing e
 
 ## Help out
 
-Problems and ideas are welcome as [issues](https://github.com/Redwan002117/swell/issues), and so are pull requests to
-the `preview` branch. [CONTRIBUTING.md](CONTRIBUTING.md) says how, and the [code of conduct](CODE_OF_CONDUCT.md) how we
+Questions, ideas and pictures of your setup belong in the [discussions](https://github.com/Redwan002117/swell/discussions),
+problems in the [issues](https://github.com/Redwan002117/swell/issues). Pull requests go to the `preview` branch. [CONTRIBUTING.md](CONTRIBUTING.md) says how, and the [code of conduct](CODE_OF_CONDUCT.md) how we
 treat each other.
 
 Found a hole in its security? Please read [SECURITY.md](SECURITY.md) and report it in private.

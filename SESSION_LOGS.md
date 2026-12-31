@@ -275,7 +275,8 @@ another sign than the arrow.
 - Versions up to 0.2.3 read at most 4096 bytes of `swell.update`. `tools/release.ps1` cuts the notes so that it stays below.
 - Development copies shared the window name and the registry with the installed Swell. They have their own now
   (`Software\Swell Dev`), so both can run at once.
-- The program is 33 KB bigger, about 850 KB, so the website says 850 instead of 820. Built for size it would be 743 KB, but a
+
+- The program is 33 KB bigger, about 850 KB, so the website says 850 instead of 820. Built for size it would be 743 KB, but a
   short measurement could not show that it stays as fast, so that is not used.
 
 **Files:** `src/notes.rs`, `src/ui.rs`, `src/ui/page.rs`, `src/draw.rs`, `src/main.rs`, `src/tray.rs`, `src/update.rs`,
@@ -426,3 +427,24 @@ instead of 51. 30 tests, lint, format.
 **Done:** `CODE_OF_CONDUCT.md`, `CONTRIBUTING.md` (the part "Help out" of the README moved there) and `ACCESSIBILITY.md`, which says openly
 that screen readers and contrast themes don't work yet.
 **Checked:** every key and setting named there against the code; format, lint and tests. GitHub counts these files only once they are on `main`.
+
+## 2026-12-31: louder and quieter, smoother motion, Discussions
+
+**Asked for:** shortcuts for louder and quieter, smoother animations, the program below 850 KB (before: 820 KB), and GitHub's
+Discussions set up in an organized way.
+
+**Made**
+- Two more shortcuts. Pressed while Swell is closed, a small window with only the main volume shows for 1.5 seconds and never takes
+  the keyboard. The one for muting shows it too. Quieter never turns the sound back on.
+- Pages slide in, the list rolls out, closed parts fade out and can no longer be clicked, numbers run along with the bars.
+- Discussions are on, with forms for questions, ideas and things to show. The issue page points there.
+
+**Problem found and changed:** on the first opening after a start, "No app is playing sound" flashed. That text now comes in slowly, so
+it should hardly be seen before the apps are there. The first opening was not photographed again.
+
+**Checked:** formatting, clippy, 33 tests, release file 760,320 bytes. On screen with a test copy: each shortcut once and held,
+muted and back, the small window gone after its time, the program in front kept the keyboard, page change and closing in slow steps.
+
+**Not checked:** full-screen games, Windows 10, and the small window on the laptop and the office computer.
+
+**Files:** `src/main.rs`, `src/ui.rs`, `src/ui/page.rs`, `src/settings.rs`, `src/draw.rs`, `.github/`, documents and website texts.

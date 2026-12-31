@@ -466,3 +466,10 @@ with a player in front only the player went to 80%, 86% and back to 100%; the sm
 **Not checked:** apps from the Store, full-screen games, Windows 10.
 
 **Files:** `src/audio.rs`, `src/apps.rs`, `src/main.rs`, `src/ui.rs`, `src/ui/page.rs`, `src/settings.rs`, documents and website texts.
+
+## 2026-12-31: release of 0.2.8
+
+**Asked for:** release 0.2.8, with everything merged since 0.2.7.
+
+**Done:** built and signed with `tools/release.ps1` (772,840 bytes, SHA-256 `21805cbcb096680dfad149fd9cdd432796bac612380f464eaffc7ed2d56c3442`),
+the size on the website corrected to 755 KB, `preview` merged into `main`, release and website published together.

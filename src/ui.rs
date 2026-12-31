@@ -915,7 +915,9 @@ impl View {
     /// One press of the shortcut for louder or quieter: to the next even number, as the keys of Windows do.
     pub fn nudge(&mut self, louder: bool) -> Vec<Action> {
         let level = self.level(&Hit::Master);
-        let volume = ((level.volume * 50.).round() + if louder { 1. } else { -1. }) / 50.;
+        // A little room, because 0.46 is not exactly 23 steps.
+        let steps = level.volume * 50.;
+        let volume = if louder { (steps + 0.02).floor() + 1. } else { (steps - 0.02).ceil() - 1. } / 50.;
         let volume = volume.clamp(0., 1.);
         if louder || !level.muted {
             return self.set(&Hit::Master, volume);
@@ -1247,12 +1249,20 @@ mod tests {
         v.open(snap(0.45, false), Page::Peek);
         assert_eq!(v.height(), PEEK);
         // Held down, each step goes on from the last one, also before Windows has answered.
-        assert!(matches!(&sounds(v.nudge(true))[..], [Cmd::Master(x)] if *x > 0.45 && *x <= 0.481));
-        let before = v.level(&Hit::Master).volume;
-        assert!(matches!(&sounds(v.nudge(true))[..], [Cmd::Master(x)] if at(before + 0.02)(x)));
+        assert!(matches!(&sounds(v.nudge(true))[..], [Cmd::Master(x)] if at(0.46)(x)));
+        assert!(matches!(&sounds(v.nudge(true))[..], [Cmd::Master(x)] if at(0.48)(x)));
         v.open(snap(0.4, true), Page::Peek);
         assert!(matches!(&sounds(v.nudge(false))[..], [Cmd::Master(x)] if at(0.38)(x)));
         assert!(matches!(&sounds(v.nudge(true))[..], [Cmd::MuteMaster(false), Cmd::Master(x)] if at(0.4)(x)));
+        v.open(snap(0.45, false), Page::Peek);
+        assert!(matches!(&sounds(v.nudge(false))[..], [Cmd::Master(x)] if at(0.44)(x)));
+        // Every even number is one step from the next, in both directions.
+        for step in 1..50 {
+            v.open(snap(step as f32 / 50., false), Page::Peek);
+            assert!(matches!(&sounds(v.nudge(true))[..], [Cmd::Master(x)] if at((step + 1) as f32 / 50.)(x)));
+            v.open(snap(step as f32 / 50., false), Page::Peek);
+            assert!(matches!(&sounds(v.nudge(false))[..], [Cmd::Master(x)] if at((step - 1) as f32 / 50.)(x)));
+        }
         v.open(snap(1., false), Page::Peek);
         assert!(v.nudge(true).is_empty());
         v.open(snap(0., false), Page::Peek);

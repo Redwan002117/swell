@@ -49,9 +49,24 @@ impl Size {
 pub enum Which {
     Open,
     Mute,
+    Louder,
+    Quieter,
 }
 
-pub const SHORTCUTS: [Which; 2] = [Which::Open, Which::Mute];
+/// As they stand in the settings.
+pub const SHORTCUTS: [Which; 4] = [Which::Open, Which::Louder, Which::Quieter, Which::Mute];
+
+impl Which {
+    /// Where its keys are kept.
+    fn place(self) -> PCWSTR {
+        match self {
+            Which::Open => w!("OpenKeys"),
+            Which::Mute => w!("MuteKeys"),
+            Which::Louder => w!("LouderKeys"),
+            Which::Quieter => w!("QuieterKeys"),
+        }
+    }
+}
 
 /// Keys that are pressed together: Alt, Ctrl, Shift and Windows as bits 16 to 19, and the key itself below. 0 is none.
 #[derive(Clone, PartialEq, Debug, Default)]
@@ -70,7 +85,7 @@ pub struct Settings {
     pub look: Look,
     pub accent: Accent,
     pub size: Size,
-    pub keys: [Keys; 2],
+    pub keys: [Keys; SHORTCUTS.len()],
     /// Apps that are not in the list, with the name they had.
     pub hidden: BTreeMap<String, String>,
 }
@@ -124,8 +139,8 @@ impl Settings {
     }
 
     pub fn load() -> Self {
-        let keys = |name| {
-            let code = number(MINE, name).filter(|c| usable(*c)).unwrap_or(0);
+        let keys = |which: Which| {
+            let code = number(MINE, which.place()).filter(|c| usable(*c)).unwrap_or(0);
             Keys { code, name: name_of(code) }
         };
         Self {
@@ -145,7 +160,7 @@ impl Settings {
                 Some(2) => Size::Large,
                 _ => Size::Normal,
             },
-            keys: [keys(w!("OpenKeys")), keys(w!("MuteKeys"))],
+            keys: [Which::Open, Which::Mute, Which::Louder, Which::Quieter].map(keys),
             hidden: hidden(),
         }
     }
@@ -185,8 +200,7 @@ pub fn keep(change: &Change) {
                 Size::Large => 2,
             },
         ),
-        Change::Keys(Which::Open, keys) => set_number(w!("OpenKeys"), keys.code),
-        Change::Keys(Which::Mute, keys) => set_number(w!("MuteKeys"), keys.code),
+        Change::Keys(which, keys) => set_number(which.place(), keys.code),
         Change::Hide(key, name) => {
             let (key, name) = (HSTRING::from(key), HSTRING::from(name));
             let size = (name.len() as u32 + 1) * 2;
@@ -306,6 +320,16 @@ mod tests {
             assert!(!usable(wrong), "{wrong:x}");
         }
         assert_eq!(name_of(with(MOD_ALT | MOD_CONTROL, VK_F9)), "Ctrl+Alt+F9");
+    }
+
+    #[test]
+    fn every_shortcut_has_a_place_of_its_own() {
+        let mut places: Vec<_> = SHORTCUTS.iter().map(|w| unsafe { w.place().to_string().unwrap() }).collect();
+        let mut slots: Vec<_> = SHORTCUTS.iter().map(|w| *w as usize).collect();
+        places.sort();
+        places.dedup();
+        slots.sort();
+        assert_eq!((places.len(), slots), (4, vec![0, 1, 2, 3]));
     }
 
     #[test]

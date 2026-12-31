@@ -1,5 +1,11 @@
 blank_issues_enabled: false
 contact_links:
+  - name: Question
+    url: https://github.com/Redwan002117/swell/discussions/new?category=q-a
+    about: Ask in the discussions, where the answer helps others too.
+  - name: Idea that is not clear yet
+    url: https://github.com/Redwan002117/swell/discussions/new?category=ideas
+    about: Talk about it first and see who else wants it.
   - name: Security problem
     url: https://github.com/Redwan002117/swell/security/advisories/new
     about: Please report it in private.

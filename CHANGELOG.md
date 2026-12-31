@@ -7,6 +7,8 @@ for those who use Swell: what they will notice, in plain words. After a change r
 
 ### Added
 
+- **Louder and quieter from any program.** Choose keys for both in the settings, next to the ones for opening and muting. Each press is 2%, and holding them goes on. The new volume shows for a moment next to the tray, and what you type still goes to the program in front.
+- **Smoother to look at.** Pages come in from the side, the list rolls out when Swell opens, what you close fades away, and the numbers run along with the bars. If you switched off animations in Windows, all of it stays still.
 - **Easier on slow computers.** Where the pictures can't keep up, without a working graphics driver, or while Windows saves the battery, Swell draws 30 pictures a second instead of 60 and leaves out what only decorates. It looks the same, and it notices all that by itself.
 
 ### Fixed

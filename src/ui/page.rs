@@ -49,6 +49,11 @@ impl View {
         if page == Page::News && self.releases.is_empty() {
             self.releases = crate::notes::own();
         }
+        if page != self.page {
+            // Going deeper comes in from the right, going back from the left.
+            self.side = if page as u8 > self.page as u8 { 1. } else { -1. };
+            self.enter = Spring { to: 1., ..Spring::at(0.15) };
+        }
         self.page = page;
         self.listening = None;
         self.focus = None;
@@ -57,6 +62,8 @@ impl View {
         self.devices_open = false;
         self.hits.clear();
         self.anim.clear();
+        self.past.clear();
+        self.gone.clear();
         self.scroll = Spring::at(0.);
         let snap = std::mem::take(&mut self.snap);
         self.update(snap);
@@ -449,6 +456,8 @@ impl View {
         let name = match which {
             Which::Open => "Open Swell",
             Which::Mute => "Mute everything",
+            Which::Louder => "Louder",
+            Which::Quieter => "Quieter",
         };
         p.fill(r, 15., t.tile.fade(a));
         p.fill(r, 15., t.hover.fade(hover * a));

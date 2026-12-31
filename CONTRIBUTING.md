@@ -7,7 +7,9 @@ Problems, ideas, corrections and code are all welcome. Please also read the [cod
 - **Something doesn't work:** [open an issue](https://github.com/Redwan002117/swell/issues/new/choose). For a problem with sound, say
   which Windows you have (`winver`) and add what `swell.exe --list | more` prints. It lists the names of your sound
   devices and programs, so read it before you post it.
-- **You have an idea:** open an issue and say what you want to do, not only what should be built.
+- **You have a question:** ask it in the [discussions](https://github.com/Redwan002117/swell/discussions/categories/q-a).
+- **You have an idea:** talk about it [there too](https://github.com/Redwan002117/swell/discussions/categories/ideas), or open an issue if it is
+  already clear. Say what you want to do, not only what should be built.
 - **Security:** never in an issue. [SECURITY.md](SECURITY.md) says how to report it in private.
 
 ## With code
@@ -40,7 +42,7 @@ What is in which file is in the [README](README.md#how-it-is-made).
 
 ## What fits Swell
 
-- **Small.** The whole program stays below 820 KB. A new library needs a good reason.
+- **Small.** The whole program stays below 850 KB. A new library needs a good reason.
 - **Quiet.** No work while the window is closed, no account, no tracking.
 - **For everybody.** Whatever you add works with the keyboard too, in light and dark, and on Windows 10. More in
   [ACCESSIBILITY.md](ACCESSIBILITY.md).

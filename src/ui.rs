@@ -5,7 +5,7 @@ mod page;
 
 use crate::audio::{App, Cmd, Kind, Level, Peaks, Snap};
 use crate::notes::{Line, Release};
-use crate::settings::{Accent, Change, Look, Settings, Size, Which};
+use crate::settings::{Accent, Change, Look, SHORTCUTS, Settings, Size, Which};
 use crate::update::Step;
 pub use page::{Link, Search, Switch};
 use std::collections::{HashMap, HashSet};
@@ -18,6 +18,8 @@ const GAP: f32 = 8.;
 const TILE: f32 = 60.;
 const MASTER: f32 = 42.;
 const APP: f32 = 44.;
+/// How high the small window is that shows the new volume after a shortcut.
+pub const PEEK: f32 = PAD * 2. + MASTER;
 const ICON_ZONE: f32 = 44.;
 /// The colour in the dark theme when nobody chose another.
 const SWELL: u32 = 0x7FA6FB;
@@ -77,6 +79,8 @@ pub enum Align {
 
 /// What the drawing part must be able to do.
 pub trait Painter {
+    /// How much can be seen of everything drawn from here on, from 0 to 1.
+    fn veil(&mut self, seen: f32);
     fn fill(&mut self, r: Rect, radius: f32, color: Color);
     fn stroke(&mut self, r: Rect, radius: f32, width: f32, color: Color);
     fn text(&mut self, text: &str, font: Font, align: Align, r: Rect, color: Color);
@@ -215,6 +219,8 @@ pub enum Action {
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Page {
+    /// Only the main volume, for a moment after a shortcut.
+    Peek,
     Mixer,
     Settings,
     News,
@@ -253,6 +259,19 @@ struct Item {
     scrolls: bool,
 }
 
+/// How a part gets into the picture.
+#[derive(Clone, Copy, PartialEq)]
+enum Way {
+    /// It simply is there, because the whole page comes in.
+    There,
+    /// From below, with the flyout that opens.
+    Up,
+    /// Between the others, later.
+    In,
+    /// It fades out.
+    Out,
+}
+
 pub struct View {
     pub snap: Snap,
     pub theme: Theme,
@@ -275,7 +294,7 @@ pub struct View {
     /// The last keys could not be a shortcut.
     pub wrong_keys: bool,
     /// Shortcuts that belong to another program.
-    pub taken: [bool; 2],
+    pub taken: [bool; SHORTCUTS.len()],
     page: Page,
     order: Vec<String>,
     devices_open: bool,
@@ -291,6 +310,12 @@ pub struct View {
     hits: Vec<(Rect, Hit)>,
     height: Spring,
     scroll: Spring,
+    /// How far a page has come in, and from which side. 0 is no side: the flyout itself opens.
+    enter: Spring,
+    side: f32,
+    /// What was there in the last picture, and what still fades out.
+    past: Vec<Item>,
+    gone: Vec<Item>,
     overflow: f32,
 }
 
@@ -310,7 +335,7 @@ impl View {
             tall: HashMap::new(),
             listening: None,
             wrong_keys: false,
-            taken: [false; 2],
+            taken: Default::default(),
             page: Page::Mixer,
             order: vec![],
             devices_open: false,
@@ -325,13 +350,20 @@ impl View {
             hits: vec![],
             height: Spring::at(0.),
             scroll: Spring::at(0.),
+            enter: Spring::at(1.),
+            side: 0.,
+            past: vec![],
+            gone: vec![],
             overflow: 0.,
         }
     }
 
     /// Fresh each time it opens: nothing expanded, apps that play on top.
-    pub fn open(&mut self, snap: Snap) {
-        self.page = Page::Mixer;
+    pub fn open(&mut self, snap: Snap, page: Page) {
+        self.page = page;
+        (self.enter, self.side) = (Spring::at(1.), 0.);
+        self.past.clear();
+        self.gone.clear();
         self.search = Search::Rest;
         self.listening = None;
         self.order.clear();
@@ -393,6 +425,10 @@ impl View {
     fn layout(&self) -> (Vec<Item>, f32, f32) {
         match self.page {
             Page::Mixer => {}
+            Page::Peek => {
+                let r = rect(PAD, PAD, WIDTH - PAD * 2., MASTER);
+                return (vec![Item { part: Part::Master, r, scrolls: false }], PEEK, 0.);
+            }
             Page::Settings => return self.settings_layout(),
             Page::News => return self.news_layout(),
         }
@@ -465,25 +501,36 @@ impl View {
         self.held.retain(|what, (_, at)| dragged.as_ref() == Some(what) || now - *at < Duration::from_millis(350));
 
         self.measure(p);
-        let (items, height, overflow) = self.layout();
+        let (mut items, height, overflow) = self.layout();
+        self.leave(&items);
         self.overflow = overflow.max(0.);
         self.height.to = height;
         self.scroll.to = self.scroll.to.clamp(0., self.overflow);
         if self.motion {
             self.height.step(dt, 26.);
             self.scroll.step(dt, 24.);
+            self.enter.step(dt, 20.);
         } else {
             self.height = Spring::at(height);
             self.scroll = Spring::at(self.scroll.to);
+            self.enter = Spring::at(1.);
         }
+        let aside = self.side * (1. - self.enter.x) * 36.;
+        items.iter_mut().for_each(|i| i.r.x += aside);
+        let first = self.anim.is_empty();
         self.used.clear();
         self.hits.clear();
         let list_top = Self::list_top(&items);
         let panel = rect(0., 0., WIDTH, self.height.x);
         p.clip(panel, 0.);
+        p.veil(self.enter.x);
 
+        let gone = std::mem::take(&mut self.gone);
+        for item in gone.iter().filter(|i| !i.scrolls) {
+            self.draw(item, 0., dt, peaks, p, panel, Way::Out);
+        }
         for item in items.iter().filter(|i| !i.scrolls) {
-            self.draw(item, 0., dt, peaks, p, panel);
+            self.draw(item, 0., dt, peaks, p, panel, if first { Way::There } else { Way::In });
         }
         if list_top < f32::MAX {
             let list = rect(0., list_top - 4., WIDTH, (self.height.x - list_top + 4.).max(0.));
@@ -491,8 +538,16 @@ impl View {
             if self.overflow > 0. {
                 self.hits.push((list, Hit::Scroll));
             }
+            for item in gone.iter().filter(|i| i.scrolls) {
+                self.draw(item, self.scroll.x, dt, peaks, p, list, Way::Out);
+            }
+            let way = match first {
+                true if self.side == 0. => Way::Up,
+                true => Way::There,
+                false => Way::In,
+            };
             for item in items.iter().filter(|i| i.scrolls) {
-                self.draw(item, self.scroll.x, dt, peaks, p, list);
+                self.draw(item, self.scroll.x, dt, peaks, p, list, way);
             }
             p.unclip();
             if self.overflow > 0. {
@@ -502,7 +557,10 @@ impl View {
                 p.fill(rect(WIDTH - 7., at, 3., size), 1.5, self.theme.quiet.fade(0.4));
             }
         }
+        p.veil(1.);
         p.unclip();
+        self.gone = gone;
+        self.past = items;
         let used = std::mem::take(&mut self.used);
         self.anim.retain(|id, _| used.contains(id));
         // The seconds go on even when nothing else moves.
@@ -510,8 +568,23 @@ impl View {
         updating
             || self.height.moving()
             || self.scroll.moving()
+            || self.enter.moving()
             || self.anim.values().any(Spring::moving)
             || !self.held.is_empty()
+    }
+
+    /// What is no longer in the layout fades out where it was, instead of being gone at once.
+    fn leave(&mut self, items: &[Item]) {
+        let past = std::mem::take(&mut self.past);
+        if self.page != Page::Mixer {
+            return;
+        }
+        self.gone.extend(past);
+        let anim = &self.anim;
+        self.gone.retain(|old| {
+            let seen = anim.get(&format!("a {:?}", old.part)).is_some_and(|a| a.x > 0.02);
+            seen && !items.iter().any(|i| i.part == old.part)
+        });
     }
 
     fn hover(&mut self, what: &Hit, dt: f32) -> f32 {
@@ -527,13 +600,31 @@ impl View {
         self.hit(x, y)
     }
 
-    fn draw(&mut self, item: &Item, scroll: f32, dt: f32, peaks: &Peaks, p: &mut dyn Painter, within: Rect) {
+    #[allow(clippy::too_many_arguments)]
+    fn draw(&mut self, item: &Item, scroll: f32, dt: f32, peaks: &Peaks, p: &mut dyn Painter, within: Rect, way: Way) {
+        let buttons = self.hits.len();
+        self.draw_part(item, scroll, dt, peaks, p, within, way);
+        if way == Way::Out {
+            // It can still be seen, but no longer be clicked.
+            self.hits.truncate(buttons);
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn draw_part(&mut self, item: &Item, scroll: f32, dt: f32, peaks: &Peaks, p: &mut dyn Painter, within: Rect, way: Way) {
         let t = self.theme;
         let id = format!("{:?}", item.part);
-        let new = !self.anim.contains_key(&format!("y {id}"));
-        let late = new && !self.anim.is_empty();
-        let y = self.glide(format!("y {id}"), item.r.y, if late { item.r.y - 10. } else { item.r.y }, dt, 26.);
-        let a = self.glide(format!("a {id}"), 1., if late { 0. } else { 1. }, dt, 20.);
+        let (from, seen) = match way {
+            Way::There => (0., 1.),
+            Way::Up => (16., 0.),
+            Way::In | Way::Out => (-10., 0.),
+        };
+        // While they come in, the lower ones take a little longer, so the list rolls out.
+        let coming = way != Way::Out && item.scrolls && self.anim.get(&format!("a {id}")).is_none_or(|a| a.x < 1.);
+        let lag = if coming { (item.r.y / 60.).min(9.) } else { 0. };
+        let (to, end) = if way == Way::Out { (item.r.y - 8., 0.) } else { (item.r.y, 1.) };
+        let y = self.glide(format!("y {id}"), to, item.r.y + from, dt, 26. - lag);
+        let a = self.glide(format!("a {id}"), end, seen, dt, if way == Way::Out { 34. } else { 22. - lag });
         let r = Rect { y: y - scroll, ..item.r };
         if r.y > within.y + within.h || r.y + r.h < within.y {
             return;
@@ -546,6 +637,7 @@ impl View {
                     None => ("No output".into(), Kind::Speakers),
                 };
                 let on = self.snap.output.is_some();
+                let on = self.glide("on output".into(), on as u8 as f32, 1., dt, 24.);
                 self.tile(p, r, on, hover, device_glyph(kind), &name, "Output", a);
                 let turn = if self.devices_open { "\u{E70E}" } else { "\u{E70D}" };
                 p.text(turn, Font::GlyphSmall, Align::Center, rect(r.x + r.w - 30., r.y, 22., r.h), t.quiet.fade(a));
@@ -557,6 +649,7 @@ impl View {
                 let on = !self.level(&Hit::Mic).muted;
                 let name = self.snap.mic.as_ref().map(|m| m.0.name.clone()).unwrap_or_default();
                 let (glyph, state) = if on { ("\u{E720}", "Mic is on") } else { ("\u{F781}", "Mic is muted") };
+                let on = self.glide("on mic".into(), on as u8 as f32, on as u8 as f32, dt, 24.);
                 self.tile(p, r, on, hover, glyph, &name, state, a);
                 self.hits.push((r, Hit::Mic));
                 self.ring(p, r, 18., &Hit::Mic);
@@ -604,7 +697,7 @@ impl View {
                 ] {
                     p.clip(part, 0.);
                     p.text(volume_glyph(level), Font::Glyph, Align::Center, rect(r.x + 4., r.y, 36., r.h), ink);
-                    p.text(&percent(level), Font::Title, Align::Right, rect(r.x + 60., r.y, r.w - 76., r.h), ink);
+                    p.text(&percent(v), Font::Title, Align::Right, rect(r.x + 60., r.y, r.w - 76., r.h), ink);
                     p.unclip();
                 }
                 self.hits.push((r, hit.clone()));
@@ -626,6 +719,8 @@ impl View {
                 } else {
                     ("All apps are hidden", "Show them again in the settings")
                 };
+                // Slowly, because right after the start the apps come a moment later.
+                let a = a * self.glide("nobody".into(), 1., 0., dt, 5.);
                 p.text(what, Font::Body, Align::Center, rect(r.x, r.y + 4., r.w, 22.), t.text.fade(a));
                 p.text(then, Font::Small, Align::Center, rect(r.x, r.y + 25., r.w, 20.), t.quiet.fade(a));
             }
@@ -696,7 +791,7 @@ impl View {
         if level.muted {
             p.text("\u{E74F}", Font::GlyphSmall, Align::Right, number, t.quiet.fade(a));
         } else {
-            p.text(&percent(level), Font::Small, Align::Right, number, t.text.fade(0.85 * a));
+            p.text(&percent(v), Font::Small, Align::Right, number, t.text.fade(0.85 * a));
         }
         self.push_within(r, hit.clone(), within);
         self.push_within(Rect { w: 40., ..r }, Hit::AppIcon(app.key.clone()), within);
@@ -720,13 +815,13 @@ impl View {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn tile(&self, p: &mut dyn Painter, r: Rect, on: bool, hover: f32, glyph: &str, name: &str, state: &str, a: f32) {
+    fn tile(&self, p: &mut dyn Painter, r: Rect, on: f32, hover: f32, glyph: &str, name: &str, state: &str, a: f32) {
         let t = self.theme;
-        p.fill(r, 18., if on { t.accent.fade(0.20) } else { t.tile }.fade(a));
+        p.fill(r, 18., t.tile.mix(t.accent.fade(0.20), on).fade(a));
         p.fill(r, 18., t.hover.fade(hover * a));
         let round = rect(r.x + 11., r.y + 12., 36., 36.);
-        p.fill(round, 18., if on { t.accent } else { t.tile.fade(1.6) }.fade(a));
-        p.text(glyph, Font::Glyph, Align::Center, round, if on { t.ink } else { t.text }.fade(a));
+        p.fill(round, 18., t.tile.fade(1.6).mix(t.accent, on).fade(a));
+        p.text(glyph, Font::Glyph, Align::Center, round, t.text.mix(t.ink, on).fade(a));
         let words = rect(r.x + 57., r.y, r.w - 57. - 10., r.h);
         let short = if state == "Output" { 22. } else { 0. };
         p.text(name, Font::Title, Align::Left, rect(words.x, r.y + 12., words.w - short, 20.), t.text.fade(a));
@@ -817,6 +912,25 @@ impl View {
         out
     }
 
+    /// One press of the shortcut for louder or quieter: to the next even number, as the keys of Windows do.
+    pub fn nudge(&mut self, louder: bool) -> Vec<Action> {
+        let level = self.level(&Hit::Master);
+        // A little room, because 0.46 is not exactly 23 steps.
+        let steps = level.volume * 50.;
+        let volume = if louder { (steps + 0.02).floor() + 1. } else { (steps - 0.02).ceil() - 1. } / 50.;
+        let volume = volume.clamp(0., 1.);
+        if louder || !level.muted {
+            return self.set(&Hit::Master, volume);
+        }
+        // Quieter must never be what makes a muted computer play.
+        self.held.insert(Hit::Master, (Level { volume, muted: true }, Instant::now()));
+        vec![Action::Sound(Cmd::Master(volume))]
+    }
+
+    pub fn dragging(&self) -> bool {
+        self.drag.is_some()
+    }
+
     fn toggle(&mut self, hit: Hit) -> Vec<Action> {
         let mut level = self.level(&hit);
         level.muted = !level.muted;
@@ -882,7 +996,7 @@ impl View {
 
     pub fn key(&mut self, key: Key) -> Vec<Action> {
         match (key, self.page) {
-            (Key::Escape, Page::Mixer) => return vec![Action::Close],
+            (Key::Escape, Page::Mixer | Page::Peek) => return vec![Action::Close],
             (Key::Escape, _) => {
                 self.go_back();
                 return vec![];
@@ -992,8 +1106,9 @@ fn mute(hit: &Hit, on: bool) -> Cmd {
     }
 }
 
-fn percent(level: Level) -> String {
-    format!("{}%", (level.volume * 100.).round() as i32)
+/// The number runs along with the bar.
+fn percent(volume: f32) -> String {
+    format!("{}%", (volume * 100.).round() as i32)
 }
 
 pub fn volume_glyph(level: Level) -> &'static str {
@@ -1032,6 +1147,7 @@ mod tests {
 
     struct Blank;
     impl Painter for Blank {
+        fn veil(&mut self, _: f32) {}
         fn fill(&mut self, _: Rect, _: f32, _: Color) {}
         fn stroke(&mut self, _: Rect, _: f32, _: f32, _: Color) {}
         fn text(&mut self, _: &str, _: Font, _: Align, _: Rect, _: Color) {}
@@ -1060,13 +1176,16 @@ mod tests {
     fn view(apps: Vec<App>) -> View {
         let device = |id: &str| Device { id: id.into(), name: id.into(), kind: Kind::Speakers };
         let mut v = View::new(theme(false, None, true));
-        v.open(Snap {
-            outputs: vec![device("a"), device("b")],
-            output: Some(device("a")),
-            master: Level { volume: 0.4, muted: false },
-            mic: Some((device("m"), Level::default())),
-            apps,
-        });
+        v.open(
+            Snap {
+                outputs: vec![device("a"), device("b")],
+                output: Some(device("a")),
+                master: Level { volume: 0.4, muted: false },
+                mic: Some((device("m"), Level::default())),
+                apps,
+            },
+            Page::Mixer,
+        );
         v.frame(0.016, &Peaks::default(), &mut Blank);
         v
     }
@@ -1120,6 +1239,62 @@ mod tests {
         // Moving a muted slider turns the sound on again.
         let sent = sounds(v.down(PAD + 100., y));
         assert!(matches!(&sent[..], [Cmd::MuteApp(_, false), Cmd::App(..)]));
+    }
+
+    #[test]
+    fn the_shortcuts_step_the_volume_and_never_unmute_by_going_down() {
+        let mut v = view(vec![]);
+        let snap = |volume, muted| Snap { master: Level { volume, muted }, ..Snap::default() };
+        let at = |to: f32| move |x: &f32| (x - to).abs() < 0.001;
+        v.open(snap(0.45, false), Page::Peek);
+        assert_eq!(v.height(), PEEK);
+        // Held down, each step goes on from the last one, also before Windows has answered.
+        assert!(matches!(&sounds(v.nudge(true))[..], [Cmd::Master(x)] if at(0.46)(x)));
+        assert!(matches!(&sounds(v.nudge(true))[..], [Cmd::Master(x)] if at(0.48)(x)));
+        v.open(snap(0.4, true), Page::Peek);
+        assert!(matches!(&sounds(v.nudge(false))[..], [Cmd::Master(x)] if at(0.38)(x)));
+        assert!(matches!(&sounds(v.nudge(true))[..], [Cmd::MuteMaster(false), Cmd::Master(x)] if at(0.4)(x)));
+        v.open(snap(0.45, false), Page::Peek);
+        assert!(matches!(&sounds(v.nudge(false))[..], [Cmd::Master(x)] if at(0.44)(x)));
+        // Every even number is one step from the next, in both directions.
+        for step in 1..50 {
+            v.open(snap(step as f32 / 50., false), Page::Peek);
+            assert!(matches!(&sounds(v.nudge(true))[..], [Cmd::Master(x)] if at((step + 1) as f32 / 50.)(x)));
+            v.open(snap(step as f32 / 50., false), Page::Peek);
+            assert!(matches!(&sounds(v.nudge(false))[..], [Cmd::Master(x)] if at((step - 1) as f32 / 50.)(x)));
+        }
+        v.open(snap(1., false), Page::Peek);
+        assert!(v.nudge(true).is_empty());
+        v.open(snap(0., false), Page::Peek);
+        assert!(v.nudge(false).is_empty());
+    }
+
+    #[test]
+    fn what_closes_fades_out_and_cannot_be_clicked() {
+        let mut v = view(vec![app("Music", true)]);
+        let draw = |v: &mut View, times| (0..times).for_each(|_| _ = v.frame(0.016, &Peaks::default(), &mut Blank));
+        let device = Hit::Device("b".into());
+        v.press(&Hit::Output);
+        draw(&mut v, 60);
+        assert!(v.hits.iter().any(|(_, h)| *h == device));
+        v.press(&Hit::Output);
+        draw(&mut v, 1);
+        assert_eq!(v.gone.len(), 2);
+        assert!(!v.hits.iter().any(|(_, h)| *h == device));
+        // Opened again halfway, it is simply back.
+        v.press(&Hit::Output);
+        draw(&mut v, 1);
+        assert!(v.gone.is_empty() && v.hits.iter().any(|(_, h)| *h == device));
+        v.press(&Hit::Output);
+        draw(&mut v, 60);
+        assert!(v.gone.is_empty());
+        // Without motion nothing lingers.
+        v.motion = false;
+        v.press(&Hit::Output);
+        draw(&mut v, 1);
+        v.press(&Hit::Output);
+        draw(&mut v, 2);
+        assert!(v.gone.is_empty() && !v.frame(0.016, &Peaks::default(), &mut Blank));
     }
 
     #[test]
@@ -1334,7 +1509,7 @@ mod tests {
                     vec![]
                 }
                 2 => {
-                    v.turn_to([Page::Mixer, Page::Settings, Page::News][any(3)]);
+                    v.turn_to([Page::Mixer, Page::Settings, Page::News, Page::Peek][any(4)]);
                     vec![]
                 }
                 3 => {
@@ -1344,7 +1519,7 @@ mod tests {
                     vec![]
                 }
                 4 => {
-                    v.open(v.snap.clone());
+                    v.open(v.snap.clone(), [Page::Mixer, Page::Peek][any(2)]);
                     vec![]
                 }
                 5 => {

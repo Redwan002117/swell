@@ -2,13 +2,14 @@
 
 use std::path::Path;
 use std::sync::Arc;
-use windows::Win32::Foundation::{CloseHandle, HANDLE, SIZE};
+use windows::Win32::Foundation::{CloseHandle, HANDLE, HWND, LPARAM, SIZE};
 use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::Storage::FileSystem::*;
 use windows::Win32::Storage::Packaging::Appx::GetApplicationUserModelId;
 use windows::Win32::System::Diagnostics::ToolHelp::*;
 use windows::Win32::System::Threading::*;
 use windows::Win32::UI::Shell::*;
+use windows::Win32::UI::WindowsAndMessaging::{EnumChildWindows, GetForegroundWindow, GetWindowThreadProcessId};
 use windows::core::*;
 
 pub const SYSTEM: &str = "system";
@@ -43,6 +44,32 @@ pub fn who(pid: u32) -> Who {
         (pid, me) = (parent, owner);
     }
     me
+}
+
+/// The program in front. Windows puts apps from the Store into a frame that belongs to a helper, so look inside that.
+pub fn in_front() -> u32 {
+    unsafe extern "system" fn inside(window: HWND, found: LPARAM) -> BOOL {
+        unsafe {
+            let (frame, app) = &mut *(found.0 as *mut (u32, u32));
+            let mut pid = 0;
+            GetWindowThreadProcessId(window, Some(&mut pid));
+            if pid != 0 && pid != *frame {
+                *app = pid;
+            }
+            BOOL::from(*app == 0)
+        }
+    }
+    unsafe {
+        let window = GetForegroundWindow();
+        let mut pid = 0;
+        GetWindowThreadProcessId(window, Some(&mut pid));
+        if !stem(&path_of(pid)).eq_ignore_ascii_case("ApplicationFrameHost") {
+            return pid;
+        }
+        let mut found = (pid, 0u32);
+        let _ = EnumChildWindows(Some(window), Some(inside), LPARAM(&mut found as *mut _ as isize));
+        if found.1 == 0 { pid } else { found.1 }
+    }
 }
 
 /// Where that program is, or nothing if Windows doesn't say.

@@ -448,3 +448,21 @@ muted and back, the small window gone after its time, the program in front kept 
 **Not checked:** full-screen games, Windows 10, and the small window on the laptop and the office computer.
 
 **Files:** `src/main.rs`, `src/ui.rs`, `src/ui/page.rs`, `src/settings.rs`, `src/draw.rs`, `.github/`, documents and website texts.
+
+## 2026-12-31: louder and quieter for the app in front
+
+**Asked for:** shortcuts for the app that is being used, and the main volume when nothing plays there.
+
+**Made:** two more shortcuts. The sound thread looks which program is in front, takes its volume of that moment and changes it, or the
+main volume if the program plays nothing. The small window shows the app with its name. An app that falls silent while the
+keys are held keeps them, so the main volume doesn't jump.
+
+**Problem found and fixed:** the flash of "No app is playing sound" came from every change of the main volume while Swell was
+closed: that emptied the list of apps. The last list now stays until Swell looks again.
+
+**Checked:** formatting, clippy, 34 tests. On screen with a test copy: with a silent program in front the main volume changed;
+with a player in front only the player went to 80%, 86% and back to 100%; the small window disappeared after its time.
+
+**Not checked:** apps from the Store, full-screen games, Windows 10.
+
+**Files:** `src/audio.rs`, `src/apps.rs`, `src/main.rs`, `src/ui.rs`, `src/ui/page.rs`, `src/settings.rs`, documents and website texts.

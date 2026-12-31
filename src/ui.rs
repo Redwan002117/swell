@@ -19,7 +19,7 @@ const TILE: f32 = 60.;
 const MASTER: f32 = 42.;
 const APP: f32 = 44.;
 /// How high the small window is that shows the new volume after a shortcut.
-pub const PEEK: f32 = PAD * 2. + MASTER;
+pub const PEEK: f32 = PAD * 2. + APP;
 const ICON_ZONE: f32 = 44.;
 /// The colour in the dark theme when nobody chose another.
 const SWELL: u32 = 0x7FA6FB;
@@ -296,6 +296,8 @@ pub struct View {
     /// Shortcuts that belong to another program.
     pub taken: [bool; SHORTCUTS.len()],
     page: Page,
+    /// Whose volume the small window shows. None is the main one.
+    pub front: Option<String>,
     order: Vec<String>,
     devices_open: bool,
     route_open: Option<String>,
@@ -337,6 +339,7 @@ impl View {
             wrong_keys: false,
             taken: Default::default(),
             page: Page::Mixer,
+            front: None,
             order: vec![],
             devices_open: false,
             route_open: None,
@@ -426,8 +429,10 @@ impl View {
         match self.page {
             Page::Mixer => {}
             Page::Peek => {
-                let r = rect(PAD, PAD, WIDTH - PAD * 2., MASTER);
-                return (vec![Item { part: Part::Master, r, scrolls: false }], PEEK, 0.);
+                let app = self.front.clone().filter(|key| self.app(key).is_some());
+                let (part, h) = app.map_or((Part::Master, MASTER), |key| (Part::App(key), APP));
+                let r = rect(PAD, PAD, WIDTH - PAD * 2., h);
+                return (vec![Item { part, r, scrolls: false }], h + PAD * 2., 0.);
             }
             Page::Settings => return self.settings_layout(),
             Page::News => return self.news_layout(),
@@ -778,7 +783,7 @@ impl View {
         let away = (!app.system && self.snap.output.as_ref().is_some_and(|o| o.id != app.device))
             .then(|| self.snap.outputs.iter().find(|d| d.id == app.device).map(|d| d.name.clone()))
             .flatten();
-        let more = if app.system || self.snap.outputs.len() < 2 { 0. } else { 26. };
+        let more = if app.system || self.snap.outputs.len() < 2 || self.page == Page::Peek { 0. } else { 26. };
         let name = rect(r.x + 44., r.y, r.w - 44. - 54. - more, r.h);
         match away {
             Some(place) => {
@@ -912,19 +917,15 @@ impl View {
         out
     }
 
-    /// One press of the shortcut for louder or quieter: to the next even number, as the keys of Windows do.
+    /// One press of the shortcut for louder or quieter.
     pub fn nudge(&mut self, louder: bool) -> Vec<Action> {
         let level = self.level(&Hit::Master);
-        // A little room, because 0.46 is not exactly 23 steps.
-        let steps = level.volume * 50.;
-        let volume = if louder { (steps + 0.02).floor() + 1. } else { (steps - 0.02).ceil() - 1. } / 50.;
-        let volume = volume.clamp(0., 1.);
-        if louder || !level.muted {
-            return self.set(&Hit::Master, volume);
+        let to = level.step(louder);
+        if !to.muted {
+            return self.set(&Hit::Master, to.volume);
         }
-        // Quieter must never be what makes a muted computer play.
-        self.held.insert(Hit::Master, (Level { volume, muted: true }, Instant::now()));
-        vec![Action::Sound(Cmd::Master(volume))]
+        self.held.insert(Hit::Master, (to, Instant::now()));
+        vec![Action::Sound(Cmd::Master(to.volume))]
     }
 
     pub fn dragging(&self) -> bool {
@@ -1183,6 +1184,7 @@ mod tests {
                 master: Level { volume: 0.4, muted: false },
                 mic: Some((device("m"), Level::default())),
                 apps,
+                ..Snap::default()
             },
             Page::Mixer,
         );
@@ -1247,7 +1249,7 @@ mod tests {
         let snap = |volume, muted| Snap { master: Level { volume, muted }, ..Snap::default() };
         let at = |to: f32| move |x: &f32| (x - to).abs() < 0.001;
         v.open(snap(0.45, false), Page::Peek);
-        assert_eq!(v.height(), PEEK);
+        assert_eq!(v.height(), PAD * 2. + MASTER);
         // Held down, each step goes on from the last one, also before Windows has answered.
         assert!(matches!(&sounds(v.nudge(true))[..], [Cmd::Master(x)] if at(0.46)(x)));
         assert!(matches!(&sounds(v.nudge(true))[..], [Cmd::Master(x)] if at(0.48)(x)));
@@ -1267,6 +1269,24 @@ mod tests {
         assert!(v.nudge(true).is_empty());
         v.open(snap(0., false), Page::Peek);
         assert!(v.nudge(false).is_empty());
+    }
+
+    #[test]
+    fn the_small_window_shows_the_app_in_front_or_else_everything() {
+        let mut v = view(vec![]);
+        let draw = |v: &mut View| (0..90).for_each(|_| _ = v.frame(0.016, &Peaks::default(), &mut Blank));
+        let snap = Snap { apps: vec![app("Game", true)], master: Level { volume: 0.4, muted: false }, ..v.snap.clone() };
+        let row = Hit::App("game".into());
+        v.open(snap.clone(), Page::Peek);
+        v.front = Some("game".into());
+        draw(&mut v);
+        assert_eq!(v.height(), PEEK);
+        // It is a slider too, but there is no room for the outputs.
+        assert!(v.hits.iter().any(|(_, h)| *h == row) && !v.hits.iter().any(|(_, h)| matches!(h, Hit::AppMore(_))));
+        // The app ends, or the main volume is changed meanwhile.
+        v.update(Snap { apps: vec![], ..snap });
+        draw(&mut v);
+        assert!(v.hits.iter().any(|(_, h)| *h == Hit::Master));
     }
 
     #[test]
@@ -1520,6 +1540,7 @@ mod tests {
                 }
                 4 => {
                     v.open(v.snap.clone(), [Page::Mixer, Page::Peek][any(2)]);
+                    v.front = v.snap.apps.first().map(|a| a.key.clone());
                     vec![]
                 }
                 5 => {

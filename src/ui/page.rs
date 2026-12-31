@@ -458,6 +458,8 @@ impl View {
             Which::Mute => "Mute everything",
             Which::Louder => "Louder",
             Which::Quieter => "Quieter",
+            Which::AppLouder => "This app louder",
+            Which::AppQuieter => "This app quieter",
         };
         p.fill(r, 15., t.tile.fade(a));
         p.fill(r, 15., t.hover.fade(hover * a));

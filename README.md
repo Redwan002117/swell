@@ -88,7 +88,7 @@ the notes of [the release](https://github.com/Redwan002117/swell/releases/latest
     <td valign="top">
       <b>General</b><br>Start with Windows, remember the volume of each app, look for updates, and read what changed.<br><br>
       <b>Look</b><br>Light, dark or the same as Windows. Three sizes, seven colours.<br><br>
-      <b>Shortcuts</b><br>Four that work in every program: open the mixer, louder, quieter, and mute everything. The new volume shows for a moment next to the tray. You choose the keys. They need <kbd>Ctrl</kbd>, <kbd>Alt</kbd> or <kbd>Win</kbd>, and Swell says so if another program already has them.<br><br>
+      <b>Shortcuts</b><br>Six that work in every program: open the mixer, louder, quieter, louder and quieter for only the app you are using, and mute everything. If that app plays nothing, its two keys change the main volume. The new volume shows for a moment next to the tray. You choose the keys. They need <kbd>Ctrl</kbd>, <kbd>Alt</kbd> or <kbd>Win</kbd>, and Swell says so if another program already has them.<br><br>
       <b>Apps in the list</b><br>Hide an app, or bring it back.
     </td>
   </tr>
